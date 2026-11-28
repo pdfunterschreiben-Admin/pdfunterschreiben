@@ -5121,6 +5121,7 @@ const DISPO_MAIL = "service@schlueter-gabelstapler.de";
 
 $("#formBtn").onclick = () => {
   formLaden(); formRender(); $("#formDlg").showModal();
+  { const m = $("#formDlg .fenster-knoepfe button[title='Maximieren']"); if(m) m.click(); }   // Formulare öffnen gleich groß (Verkleinern/Minimieren geht jederzeit)
   formSicherungHolen();
   kundenLaden();
   merkSync().then(neu => { if(neu && $("#formDlg").open && !document.activeElement.closest("#formInhalt")) formRender(); });
