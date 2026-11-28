@@ -3822,17 +3822,20 @@ const FELD_MAP = {
   batterie: {E4: "AC7", D5: "E6", D6: "E7", D7: "E8", D8: "E9", D15: "AG44", D16: "AG45", D17: "AC8"}
 };
 const AUFTRAG_ZIEL = {reparatur: null, garantie: FELD_MAP.garantie, technisch: FELD_MAP.technisch, ladegeraet: FELD_MAP.ladegeraet, batterie: FELD_MAP.batterie};
+const kvOhneNr = (f, w) => f.id === "reparatur" && !!String(w.I2 || "").trim();   // Kostenvoranschlag angekreuzt
 function gemeinsam(){ return formState.daten._gemeinsam || (formState.daten._gemeinsam = {stand: 0, v: {}}); }
 // Werte des Formulars in den gemeinsamen Stand übernehmen
 function gemeinsamAus(f, w){
   const map = FELD_MAP[f.id]; if(!map) return; const g = gemeinsam(); let neu = false;
-  for(const [k, z] of Object.entries(map)) if((w[z] || "") !== (g.v[k] || "")){ g.v[k] = w[z] || ""; neu = true; }
+  for(const [k, z] of Object.entries(map)){
+    if(k === "E4" && kvOhneNr(f, w)) continue;   // Kostenvoranschlag hat keine Auftragsnummer – die der anderen Formulare bleibt
+    if((w[z] || "") !== (g.v[k] || "")){ g.v[k] = w[z] || ""; neu = true; } }
   if(neu){ g.stand = Date.now(); w._gStand = g.stand; }
 }
 // gemeinsamen Stand in ein anderes Formular eintragen (nur wenn er neuer ist)
 function gemeinsamEin(f, w){
   const map = FELD_MAP[f.id], g = formState.daten._gemeinsam; if(!map || !g || !(g.stand > (w._gStand || 0))) return;
-  for(const [k, z] of Object.entries(map)) if(g.v[k] !== undefined) w[z] = g.v[k];
+  for(const [k, z] of Object.entries(map)) if(g.v[k] !== undefined && !(k === "E4" && kvOhneNr(f, w))) w[z] = g.v[k];
   w._gStand = g.stand;
 }
 async function auftragLesen(f, w, bytes, st, typ){
@@ -3844,7 +3847,7 @@ async function auftragLesen(f, w, bytes, st, typ){
   }catch(e){ st.textContent = ""; formMeldung("Lesen fehlgeschlagen: " + (e.message || e), 7000); return; }
   st.textContent = "";
   const v = auftragWerte(text), ziel = AUFTRAG_ZIEL[f.id]; let n = 0;
-  for(const [z, x] of Object.entries(v)){ const z2 = ziel ? ziel[z] : z; if(f.id === "reparatur" && z2 === "E4" && String(w.I2 || "").trim()) continue;   // Kostenvoranschlag bekommt eine neue Nummer
+  for(const [z, x] of Object.entries(v)){ const z2 = ziel ? ziel[z] : z; if(z2 === "E4" && kvOhneNr(f, w)){ if(x){ const g = gemeinsam(); g.v.E4 = x; g.stand = Date.now(); } continue; }   // Kostenvoranschlag bekommt eine neue Nummer; die Nummer des Berichts bleibt für die anderen Formulare
     if(x && z2){ w[z2] = x; n++; } }
   const kdText = n ? await kontaktAbgleich(f, w, st) : "";
   gemeinsamAus(f, w);
