@@ -3386,7 +3386,8 @@ function formRender(){
         if(!kreuze){ kreuze = document.createElement("div"); kreuze.className = "form-kreuze"; sek.appendChild(kreuze); }
         const k = x.t === "kreuz" ? "#" + x.n : x.z;
         const l = document.createElement("label"); const c = document.createElement("input"); c.type = "checkbox";
-        c.checked = x.t === "kreuz" ? !!w[k] : !!w[k]; c.onchange = () => set(k, x.t === "kreuz" ? c.checked : (c.checked ? "X" : ""));
+        c.checked = x.t === "kreuz" ? !!w[k] : !!w[k]; c.onchange = () => { set(k, x.t === "kreuz" ? c.checked : (c.checked ? "X" : ""));
+          if(f.id === "reparatur" && k === "I2" && c.checked && String(w.E4 || "").trim()){ set("E4", ""); formRender(); formMeldung("Kostenvoranschlag: Die Auftragsnummer wurde entfernt, ein Kostenvoranschlag bekommt eine neue Nummer.", 7000); } };
         l.appendChild(c); l.appendChild(document.createTextNode(x.l)); kreuze.appendChild(l);
       } else if(x.t === "xbeschr"){
         kreuze = null;
@@ -3843,7 +3844,8 @@ async function auftragLesen(f, w, bytes, st, typ){
   }catch(e){ st.textContent = ""; formMeldung("Lesen fehlgeschlagen: " + (e.message || e), 7000); return; }
   st.textContent = "";
   const v = auftragWerte(text), ziel = AUFTRAG_ZIEL[f.id]; let n = 0;
-  for(const [z, x] of Object.entries(v)){ const z2 = ziel ? ziel[z] : z; if(x && z2){ w[z2] = x; n++; } }
+  for(const [z, x] of Object.entries(v)){ const z2 = ziel ? ziel[z] : z; if(f.id === "reparatur" && z2 === "E4" && String(w.I2 || "").trim()) continue;   // Kostenvoranschlag bekommt eine neue Nummer
+    if(x && z2){ w[z2] = x; n++; } }
   const kdText = n ? await kontaktAbgleich(f, w, st) : "";
   gemeinsamAus(f, w);
   formMerken(); formRender();
@@ -3860,8 +3862,11 @@ async function kontaktAbgleich(f, w, st){
   const map = FELD_MAP[f.id]; if(!map || !map.D5) return "";
   const firma = String(w[map.D5] || "").trim(), fs = firmaSchl(firma);
   if(fs.length < 3) return "Kein Kundenname erkannt – Abgleich mit den Kundendaten nicht möglich.";
+  if(!kunden) await kundenLaden();
   if(!meineKunden) await meineKundenLaden();
-  if(!meineKunden) return "Kundendaten konnten nicht geladen werden" + (kdFehler ? " (" + kdFehler + ")" : "") + " – kein Abgleich.";
+  // beide Quellen zusammen: meine Kundendaten und die gemeinsame Kundenliste aller Techniker
+  const quellen = [...(meineKunden || []), ...(kunden || []).map(k => ({firma: k.name || "", name: k.ansprech || "", email: k.mail || "", tel: k.tel || "", strasse: k.strasse || "", ort: k.ort || ""}))];
+  if(!quellen.length) return "Kundendaten konnten nicht geladen werden" + (kdFehler ? " (" + kdFehler + ")" : "") + " – kein Abgleich.";
   const plz = plzVon(map.D7 ? w[map.D7] : ""), str = strasseSchl(map.D6 ? w[map.D6] : "");
   const fw = firmaWorte(firma);
   const gleich = k => { const ks = firmaSchl(k.firma || k.name), kp = plzVon(k.ort);
@@ -3870,10 +3875,10 @@ async function kontaktAbgleich(f, w, st){
     if(kurz.length && kurz.join("").length >= 5 && kurz.every(x => lang.some(y => y === x || (x.length >= 5 && (y.startsWith(x) || x.startsWith(y)))))) return true;   // „Windau GmbH“ ~ „Windau Kunststofftechnik GmbH“
     return !!(plz && kp === plz && str.length >= 5 && strasseSchl(k.strasse) === str);   // gleiche Anschrift
   };
-  let kontakte = meineKunden.filter(k => gleich(k) && (k.name || k.email || k.tel)), anderer = false;
+  let kontakte = quellen.filter(k => gleich(k) && (k.name || k.email || k.tel)), anderer = false;
   const amOrt = kontakte.filter(k => !plz || !plzVon(k.ort) || plzVon(k.ort) === plz);   // gleicher Standort zuerst
   if(amOrt.length) kontakte = amOrt; else if(kontakte.length) anderer = true;
-  if(!kontakte.length) return "Für „" + firma + "“ ist in den Kundendaten noch kein Kontakt hinterlegt (" + meineKunden.length + " Kunden durchsucht).";
+  if(!kontakte.length) return "Für „" + firma + "“ ist in den Kundendaten noch kein Kontakt hinterlegt (" + quellen.length + " Kunden durchsucht).";
   const leer = z => z && !String(w[z] || "").trim();
   const uebernehmen = k => { let m = 0;
     for(const [feld, z] of [["name", map.D8], ["email", map.D9], ["tel", map.Q9], ["strasse", map.D6], ["ort", map.D7]]) if(leer(z) && k[feld] && !(anderer && (feld === "strasse" || feld === "ort"))){ w[z] = k[feld]; m++; }
