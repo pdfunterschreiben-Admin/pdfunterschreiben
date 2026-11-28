@@ -3851,20 +3851,28 @@ async function auftragLesen(f, w, bytes, st, typ){
 }
 // Firmenname ohne Rechtsform/Satzzeichen, damit „Windau GmbH“ und „WINDAU GmbH & Co. KG“ zusammenpassen
 const firmaSchl = s => String(s || "").toLowerCase().replace(/&/g, " ").replace(/\b(gmbh|mbh|ag|kg|ohg|gbr|ug|se|co|cie|und|e\.?\s?k)\b/g, " ").replace(/[^a-z0-9äöüß]+/g, "");
+const firmaWorte = s => String(s || "").toLowerCase().replace(/&/g, " ").split(/[^a-z0-9äöüß]+/).filter(x => x.length >= 3 && !/^(gmbh|mbh|und|kg|ohg|gbr|cie|der|die|das|von|the)$/.test(x));
+const strasseSchl = s => String(s || "").toLowerCase().replace(/stra(ß|ss)e|str\./g, "str").replace(/[^a-z0-9äöüß]+/g, "");
 const plzVon = t => (/\b\d{5}\b/.exec(String(t || "")) || [""])[0];
 // Nach dem Einlesen eines Montageberichts: Ist der Kunde schon in den Kundendaten, kommen Ansprechpartner, E-Mail und Telefon von dort.
-// Rückgabe: kurzer Hinweistext (leer, wenn nichts zu melden ist).
+// Rückgabe: kurzer Hinweistext (immer, damit man sieht, dass abgeglichen wurde).
 async function kontaktAbgleich(f, w, st){
   const map = FELD_MAP[f.id]; if(!map || !map.D5) return "";
-  const firma = String(w[map.D5] || "").trim(), fs = firmaSchl(firma); if(fs.length < 3) return "";
+  const firma = String(w[map.D5] || "").trim(), fs = firmaSchl(firma);
+  if(fs.length < 3) return "Kein Kundenname erkannt – Abgleich mit den Kundendaten nicht möglich.";
   if(!meineKunden) await meineKundenLaden();
-  if(!meineKunden) return kdFehler ? "Kundendaten sind gerade nicht erreichbar – Abgleich übersprungen." : "";
-  const plz = plzVon(map.D7 ? w[map.D7] : "");
-  const gleich = k => { const ks = firmaSchl(k.firma || k.name); if(ks.length < 3) return false;
-    const kp = plzVon(k.ort); if(plz && kp && plz !== kp) return false;   // gleiche Kette, anderer Standort
-    return ks === fs || (plz && kp === plz && Math.min(ks.length, fs.length) >= 8 && (ks.includes(fs) || fs.includes(ks))); };
+  if(!meineKunden) return "Kundendaten konnten nicht geladen werden" + (kdFehler ? " (" + kdFehler + ")" : "") + " – kein Abgleich.";
+  const plz = plzVon(map.D7 ? w[map.D7] : ""), str = strasseSchl(map.D6 ? w[map.D6] : "");
+  const fw = firmaWorte(firma);
+  const gleich = k => { const ks = firmaSchl(k.firma || k.name), kp = plzVon(k.ort);
+    if(plz && kp && plz !== kp) return false;   // gleiche Kette, anderer Standort
+    if(ks.length >= 3 && ks === fs) return true;
+    const kw = firmaWorte(k.firma || k.name), kurz = fw.length <= kw.length ? fw : kw, lang = kurz === fw ? kw : fw;
+    if(kurz.length && kurz.join("").length >= 5 && kurz.every(x => lang.some(y => y === x || (x.length >= 5 && (y.startsWith(x) || x.startsWith(y)))))) return true;   // „Windau GmbH“ ~ „Windau Kunststofftechnik GmbH“
+    return !!(plz && kp === plz && str.length >= 5 && strasseSchl(k.strasse) === str);   // gleiche Anschrift
+  };
   const kontakte = meineKunden.filter(k => gleich(k) && (k.name || k.email || k.tel));
-  if(!kontakte.length) return "Für „" + firma + "“ ist in den Kundendaten noch kein Kontakt hinterlegt.";
+  if(!kontakte.length) return "Für „" + firma + "“ ist in den Kundendaten noch kein Kontakt hinterlegt (" + meineKunden.length + " Kunden durchsucht).";
   const leer = z => z && !String(w[z] || "").trim();
   const uebernehmen = k => { let m = 0;
     for(const [feld, z] of [["name", map.D8], ["email", map.D9], ["tel", map.Q9], ["strasse", map.D6], ["ort", map.D7]]) if(leer(z) && k[feld]){ w[z] = k[feld]; m++; }
