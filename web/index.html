@@ -3865,24 +3865,26 @@ async function kontaktAbgleich(f, w, st){
   const plz = plzVon(map.D7 ? w[map.D7] : ""), str = strasseSchl(map.D6 ? w[map.D6] : "");
   const fw = firmaWorte(firma);
   const gleich = k => { const ks = firmaSchl(k.firma || k.name), kp = plzVon(k.ort);
-    if(plz && kp && plz !== kp) return false;   // gleiche Kette, anderer Standort
     if(ks.length >= 3 && ks === fs) return true;
     const kw = firmaWorte(k.firma || k.name), kurz = fw.length <= kw.length ? fw : kw, lang = kurz === fw ? kw : fw;
     if(kurz.length && kurz.join("").length >= 5 && kurz.every(x => lang.some(y => y === x || (x.length >= 5 && (y.startsWith(x) || x.startsWith(y)))))) return true;   // „Windau GmbH“ ~ „Windau Kunststofftechnik GmbH“
     return !!(plz && kp === plz && str.length >= 5 && strasseSchl(k.strasse) === str);   // gleiche Anschrift
   };
-  const kontakte = meineKunden.filter(k => gleich(k) && (k.name || k.email || k.tel));
+  let kontakte = meineKunden.filter(k => gleich(k) && (k.name || k.email || k.tel)), anderer = false;
+  const amOrt = kontakte.filter(k => !plz || !plzVon(k.ort) || plzVon(k.ort) === plz);   // gleicher Standort zuerst
+  if(amOrt.length) kontakte = amOrt; else if(kontakte.length) anderer = true;
   if(!kontakte.length) return "Für „" + firma + "“ ist in den Kundendaten noch kein Kontakt hinterlegt (" + meineKunden.length + " Kunden durchsucht).";
   const leer = z => z && !String(w[z] || "").trim();
   const uebernehmen = k => { let m = 0;
-    for(const [feld, z] of [["name", map.D8], ["email", map.D9], ["tel", map.Q9], ["strasse", map.D6], ["ort", map.D7]]) if(leer(z) && k[feld]){ w[z] = k[feld]; m++; }
+    for(const [feld, z] of [["name", map.D8], ["email", map.D9], ["tel", map.Q9], ["strasse", map.D6], ["ort", map.D7]]) if(leer(z) && k[feld] && !(anderer && (feld === "strasse" || feld === "ort"))){ w[z] = k[feld]; m++; }
     return m; };
   const ansprech = map.D8 ? meineKundeTeil(w[map.D8]) : "";
   let treffer = ansprech ? kontakte.filter(k => meineKundeTeil(k.name) === ansprech) : [];
   if(!treffer.length && kontakte.length === 1) treffer = kontakte;
   if(treffer.length === 1){
     const m = uebernehmen(treffer[0]), k = treffer[0];
-    return m ? `Kontakt aus den Kundendaten ergänzt: ${[k.name, k.email, k.tel].filter(Boolean).join(" · ")}.` : "Kontakt ist in den Kundendaten schon hinterlegt.";
+    const hinweis = anderer ? " Achtung: Der Kontakt ist in den Kundendaten für einen anderen Standort (" + (k.ort || "?") + ") hinterlegt – bitte prüfen." : "";
+    return (m ? `Kontakt aus den Kundendaten ergänzt: ${[k.name, k.email, k.tel].filter(Boolean).join(" · ")}.` : "Kontakt ist in den Kundendaten schon hinterlegt.") + hinweis;
   }
   // mehrere Kontakte (oder der Ansprechpartner aus dem Bericht passt zu keinem): zur Auswahl anbieten
   if(st){
@@ -3893,7 +3895,7 @@ async function kontaktAbgleich(f, w, st){
       st.appendChild(b);
     }
   }
-  return `In den Kundendaten sind ${kontakte.length} Kontakte für „${firma}“ hinterlegt – bitte den passenden auswählen.`;
+  return `In den Kundendaten sind ${kontakte.length} Kontakte für „${firma}“ hinterlegt${anderer ? " (anderer Standort)" : ""} – bitte den passenden auswählen.`;
 }
 
 /* ---- Unterschrift des Kunden auf dem Handy (QR-Code) ---- */
@@ -4772,7 +4774,7 @@ function kundeVorschlag(i, f, w){
       box.appendChild(b);
     };
     // zuerst meine eigenen (gescannten) Kunden – Firma, Ansprechpartner, E-Mail
-    for(const k of (meineKunden || []).filter(k => w2.every(x => (k.firma + " " + k.name + " " + k.email).toLowerCase().includes(x))).filter(k => (k.firma || k.name).toLowerCase() !== q).slice(0, 6)){
+    for(const k of (meineKunden || []).filter(k => w2.every(x => (k.firma + " " + k.name + " " + k.email).toLowerCase().includes(x))).slice(0, 8)){
       const pseudo = {name: k.firma || k.name, ansprech: k.name, mail: k.email, tel: k.tel, strasse: k.strasse, ort: k.ort};
       eintrag("👤 " + (k.firma || k.name), k.firma || k.name, [k.name, k.email, k.tel].filter(Boolean).join(" · "),
         () => { for(const [n, z] of KUNDE_SPALTEN) if(map[z] && (pseudo[n] || n === "name")) w[map[z]] = pseudo[n] || ""; });
