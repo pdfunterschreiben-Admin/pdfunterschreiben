@@ -689,7 +689,7 @@ body{padding-bottom:172px}
     <div class="dlg-head"><strong>👤 Kundendaten</strong><button type="button" class="ghost" id="kdZu">Schließen</button></div>
     <div class="et-kopf"><input type="search" id="kdSuche" placeholder="Suchen: Firma, Name oder E-Mail …"></div>
     <div class="dlg-body"><table class="et-tab"><thead><tr><th>Firma</th><th>Name</th><th>E-Mail</th><th>Telefon</th><th></th></tr></thead><tbody id="kdListe"></tbody></table></div>
-    <div class="dlg-foot"><span class="hint" id="kdStand"></span><span style="display:flex;gap:8px"><button type="button" class="ghost" id="kdImport">📥 Aus Outlook übernehmen</button><button type="button" class="ghost" id="kdExport" title="Alle Kundendaten als Kontakte ins Outlook dieses PCs übernehmen – vorhandene werden übersprungen">📤 Alle in Outlook übernehmen</button><button type="button" class="ghost" id="kdScan">📱 Visitenkarte scannen</button><button type="button" class="primary" id="kdNeu">＋ Kunde hinzufügen</button></span></div>
+    <div class="dlg-foot"><span class="hint" id="kdStand"></span><span style="display:flex;gap:8px"><button type="button" class="ghost" id="sichExport" title="Alle gemeinsamen Daten (Kundendaten, Kundenliste, Geräteliste, Batterie-Verlauf) und deine eigenen Daten in eine Datei sichern">💾 Datensicherung</button><button type="button" class="ghost" id="sichImport" title="Eine Datensicherung wieder einspielen (vorhandene Einträge werden nicht doppelt angelegt)">📂 Einspielen</button><input type="file" id="sichDatei" accept=".json,application/json" hidden><button type="button" class="ghost" id="kdImport">📥 Aus Outlook übernehmen</button><button type="button" class="ghost" id="kdExport" title="Alle Kundendaten als Kontakte ins Outlook dieses PCs übernehmen – vorhandene werden übersprungen">📤 Alle in Outlook übernehmen</button><button type="button" class="ghost" id="kdScan">📱 Visitenkarte scannen</button><button type="button" class="primary" id="kdNeu">＋ Kunde hinzufügen</button></span></div>
   </form>
 </dialog>
 
@@ -5712,6 +5712,69 @@ async function kontakteNachOutlook(){
   finally{ btn.disabled = false; btn.textContent = alt; }
 }
 $("#kdExport").onclick = kontakteNachOutlook;
+
+/* Datensicherung: alle gemeinsamen Listen und die eigenen Daten in eine Datei sichern und wieder einspielen (z. B. beim Umzug des Servers) */
+const SICHERUNG_FORMAT = "service-mappe-datensicherung";
+const serverAnfrage = async body => (await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json());
+const sichZeilen = x => (x.text || "").split("\n").slice(1).filter(z => z.trim()).map(z => z.split("\t"));
+async function datensicherungExport(){
+  const btn = $("#sichExport"); btn.disabled = true; const alt = btn.textContent;
+  try{
+    btn.textContent = "Lade Daten …";
+    await meineKundenLaden();
+    if(kdFehler) throw new Error("Kundendaten: " + kdFehler);
+    const k = await serverAnfrage({event: "k_holen", seit: 0}); if(!k.ok) throw new Error(k.error || "Kundenliste konnte nicht geladen werden.");
+    const g = await serverAnfrage({event: "g_holen", seit: 0}); if(!g.ok) throw new Error(g.error || "Geräteliste konnte nicht geladen werden.");
+    const b = await serverAnfrage({event: "b_holen", seit: 0}); if(!b.ok) throw new Error(b.error || "Batterie-Verlauf konnte nicht geladen werden.");
+    const m = await serverAnfrage({event: "m_holen"});
+    const daten = {format: SICHERUNG_FORMAT, version: 1, erstellt: new Date().toISOString(), programm: (await (await fetch("/api/info")).json().catch(() => ({}))).version || "",
+      kundendaten: (meineKunden || []).map(c => ({firma: c.firma, name: c.name, email: c.email, tel: c.tel, strasse: c.strasse, ort: c.ort})),
+      kundenliste: sichZeilen(k).map(c => ({name: c[0] || "", strasse: c[1] || "", ort: c[2] || "", ansprech: c[3] || "", tel: c[4] || "", mail: c[5] || ""})),
+      geraete: sichZeilen(g),
+      batterie: sichZeilen(b),
+      eigene: m.ok ? (() => { try{ return JSON.parse(m.text || "{}"); }catch(e){ return {}; } })() : {}};
+    const bytes = new TextEncoder().encode(JSON.stringify(daten));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], {type: "application/json"}));
+    a.download = "Service-Mappe-Datensicherung-" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(a); a.click(); a.remove();
+    toast("Datensicherung gespeichert: " + daten.kundendaten.length + " Kundendaten, " + daten.kundenliste.length + " Kunden, " + daten.geraete.length + " Geräte, " + daten.batterie.length + " Batterieprüfungen.", 9000);
+  }catch(e){ toast("Datensicherung: " + (e.message || e), 9000); }
+  finally{ btn.disabled = false; btn.textContent = alt; }
+}
+async function datensicherungEinspielen(datei){
+  const btn = $("#sichImport"); const alt = btn.textContent;
+  try{
+    let d; try{ d = JSON.parse(await datei.text()); }catch(e){ throw new Error("Die Datei ist keine Datensicherung."); }
+    if(!d || d.format !== SICHERUNG_FORMAT || d.version !== 1) throw new Error("Die Datei ist keine Datensicherung der Service-Mappe.");
+    const kd = Array.isArray(d.kundendaten) ? d.kundendaten : [], kl = Array.isArray(d.kundenliste) ? d.kundenliste : [], ge = Array.isArray(d.geraete) ? d.geraete : [], ba = Array.isArray(d.batterie) ? d.batterie : [], ei = d.eigene && typeof d.eigene === "object" ? d.eigene : {};
+    if(!confirm("Datensicherung vom " + String(d.erstellt || "").slice(0, 10) + " einspielen?\n\n" + kd.length + " Kundendaten, " + kl.length + " Kunden, " + ge.length + " Geräte, " + ba.length + " Batterieprüfungen und " + Object.keys(ei).length + " eigene Einträge.\n\nVorhandene Einträge werden nicht doppelt angelegt. Bei Batterieprüfungen steht danach dein Name als Prüfer.")) return;
+    btn.disabled = true;
+    const stand = t => { btn.textContent = t; };
+    // Kundendaten (verschlüsselt): nur, was es noch nicht gibt
+    stand("Kundendaten …"); await meineKundenLaden(); if(kdFehler) throw new Error("Kundendaten: " + kdFehler);
+    const schl = c => [c.firma, c.name, c.email].map(x => normNr(x || "")).join("|");
+    const da = new Set((meineKunden || []).map(schl)); let nKd = 0;
+    for(const c of kd){ if(da.has(schl(c))) continue; const r = await meineKundeSpeichern({id: "", firma: c.firma || "", name: c.name || "", email: c.email || "", tel: c.tel || "", strasse: c.strasse || "", ort: c.ort || ""}); if(!r.ok) throw new Error(r.error || "Kundendaten konnten nicht gespeichert werden."); da.add(schl(c)); nKd++; }
+    await meineKundenLaden(); kdZeigen();
+    // Kundenliste: der Server fasst gleiche Kunden selbst zusammen
+    stand("Kundenliste …"); let nKl = 0;
+    for(const c of kl){ const r = await serverAnfrage({event: "k_speichern", kunde: {name: c.name || "", strasse: c.strasse || "", ort: c.ort || "", ansprech: c.ansprech || "", tel: c.tel || "", mail: c.mail || ""}}); if(r.ok) nKl++; }
+    // Geräteliste in Paketen
+    stand("Geräteliste …"); let nGe = 0;
+    for(let i = 0; i < ge.length; i += 100){ const r = await serverAnfrage({event: "g_speichern", geraete: ge.slice(i, i + 100)}); if(!r.ok) throw new Error(r.error || "Geräteliste konnte nicht gespeichert werden."); nGe += Math.min(100, ge.length - i); }
+    // Batterie-Verlauf: je Prüfung (gleiche Nummer + Datum werden überschrieben, nicht doppelt)
+    stand("Batterieprüfungen …"); let nBa = 0;
+    for(const c of ba){ const r = await serverAnfrage({event: "b_speichern", pruefung: {nr: c[0], datum: c[1], kunde: c[2], fahrzeug: c[3], hersteller: c[4], zellen: c[5], type: c[6], mv: c[7], ms: c[8], auff: c[9], werte: c[10]}}); if(r.ok) nBa++; }
+    // eigene Daten
+    stand("Eigene Daten …"); let nEi = 0;
+    if(Object.keys(ei).length){ const r = await serverAnfrage({event: "m_speichern", daten: ei}); if(r.ok) nEi = Object.keys(ei).length; }
+    await kundenLaden(); geraeteCache = null;
+    toast("Eingespielt: " + nKd + " neue Kundendaten, " + nKl + " Kunden, " + nGe + " Geräte, " + nBa + " Batterieprüfungen, " + nEi + " eigene Einträge.", 12000);
+  }catch(e){ toast("Einspielen: " + (e.message || e), 12000); }
+  finally{ btn.disabled = false; btn.textContent = alt; }
+}
+$("#sichExport").onclick = datensicherungExport;
+$("#sichImport").onclick = () => $("#sichDatei").click();
+$("#sichDatei").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if(f) datensicherungEinspielen(f); };
 $("#kdEditZu").onclick = () => $("#kdEditDlg").close();
 $("#kdEditSave").onclick = async () => {
   const f = $("#kdEditFehler"), firma = $("#kdFirma").value.trim(), name = $("#kdName").value.trim(), email = $("#kdEmail").value.trim(), tel = $("#kdTel").value.trim(), strasse = $("#kdStrasse").value.trim(), ort = $("#kdOrt").value.trim();
