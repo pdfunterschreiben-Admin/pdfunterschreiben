@@ -958,6 +958,9 @@ function persist(){
 }
 
 let toastT;
+/* Einzige Stelle für alle Server-Aufrufe der gemeinsamen Daten (Kundendaten, Listen, eigene Daten, Batterie-Verlauf).
+   Beim Umzug auf Microsoft 365 muss nur diese Funktion (bzw. der Proxy /api/formular/geraete) angepasst werden. */
+function serverFetch(body){ return fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}); }
 function toast(msg, ms = 4500){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
 const sigRatio = () => state.sig ? state.sig.h / state.sig.w : 0.38;
 const sigH = () => state.width * sigRatio();
@@ -3273,8 +3276,7 @@ function merkSync(){
   merkSyncLaeuft = (async () => {
     let neu = false;
     try{
-      const P = b => ({method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)});
-      const x = await (await fetch("/api/formular/geraete", P({event: "m_holen"}))).json(); if(!x.ok) return false;
+      const x = await (await serverFetch({event: "m_holen"})).json(); if(!x.ok) return false;
       const server = JSON.parse(x.text || "{}") || {};
       const m = JSON.parse(localStorage.getItem("formMerk") || "{}"), z = merkZeiten(), hoch = {};
       for(const k of new Set([...Object.keys(m), ...Object.keys(server)])){
@@ -3286,7 +3288,7 @@ function merkSync(){
         } else if(k in m && (!sv || lt > sv.t)){ if(!lt) z[k] = Date.now(); hoch[k] = {v: m[k], t: z[k]}; }
       }
       localStorage.setItem("formMerk", JSON.stringify(m)); localStorage.setItem("formMerkZeit", JSON.stringify(z));
-      if(Object.keys(hoch).length) await fetch("/api/formular/geraete", P({event: "m_speichern", daten: hoch}));
+      if(Object.keys(hoch).length) await serverFetch({event: "m_speichern", daten: hoch});
       if(neu) formMerken();
     }catch(e){}
     return neu;
@@ -4095,14 +4097,14 @@ async function geraetSpeichern(f, w){
   const z = TS_LISTE.map(k => w[feldNachTs(f, k)] || "");
   if((z[0] || "").replace(/\W/g, "").length < 4) return;
   z.push(w.L11 || "", w.D11 || "");
-  try{ await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "g_speichern", geraete: [z]})}); }catch(e){}
+  try{ await serverFetch({event: "g_speichern", geraete: [z]}); }catch(e){}
 }
 let geraeteCache = null;
 const normNr = v => String(v || "").toUpperCase().replace(/[\s\-\/.]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
 async function geraetSuchen(f, w, nr){
   if(normNr(nr).length < 4) return;
   try{
-    if(!geraeteCache){ const r = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "g_holen", seit: 0})})).json();
+    if(!geraeteCache){ const r = await (await serverFetch({event: "g_holen", seit: 0})).json();
       if(!r.ok) return; geraeteCache = r.text.split("\n").slice(1).map(z => z.split("\t")); }
     const g = geraeteCache.find(z => normNr(z[0]) === normNr(nr)); if(!g) return;
     TS_LISTE.forEach((k, i) => { const z = feldNachTs(f, k); if(z && g[i] && !w[z]) w[z] = g[i]; });
@@ -4130,7 +4132,7 @@ async function geraeteAnsicht(){
   sek.appendChild(tab); box.appendChild(sek);
   neu.onclick = () => { geraeteCache = null; geraeteAnsicht(); };
   try{
-    if(!geraeteCache){ const x = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "g_holen", seit: 0})})).json();
+    if(!geraeteCache){ const x = await (await serverFetch({event: "g_holen", seit: 0})).json();
       if(!x.ok) throw new Error(x.error || "Die Liste konnte nicht geladen werden.");
       geraeteCache = x.text.split("\n").slice(1).filter(z => z.trim()).map(z => z.split("\t")); }
   }catch(e){ info.textContent = e.message || String(e); return; }
@@ -4221,7 +4223,7 @@ function alleSync(daten){
   if(!daten && alleSyncLaeuft) return alleSyncLaeuft;
   const p = (async () => {
     try{
-      const x = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(daten ? {event: "a_speichern", daten} : {event: "a_holen"})})).json();
+      const x = await (await serverFetch(daten ? {event: "a_speichern", daten} : {event: "a_holen"})).json();
       if(!x.ok) return {fehler: x.error || "Keine Verbindung zum Server."};
       const alt = localStorage.getItem("alleDaten"); localStorage.setItem("alleDaten", x.text);
       return {neu: alt !== x.text};
@@ -4552,7 +4554,7 @@ function batServerLaden(neu){
   batServerLaeuft = (async () => {
     try{
       await batOffeneSenden();
-      const x = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "b_holen", seit: 0})})).json();
+      const x = await (await serverFetch({event: "b_holen", seit: 0})).json();
       if(!x.ok) throw new Error(x.error || "Der Batterie-Verlauf konnte nicht geladen werden.");
       batServer = x.text.split("\n").slice(1).filter(z => z.trim()).map(z => { const c = z.split("\t");
         return {nr: c[0], datum: c[1], kunde: c[2], fg: c[3], hersteller: c[4], zellen: c[5], type: c[6], z: batWerteLesen(c[10]), von: c[11] || ""}; });
@@ -4576,7 +4578,7 @@ async function batHochladen(w){
 async function batOffeneSenden(){
   const offen = formState.daten._batOffen || []; if(!offen.length) return;
   while(offen.length){
-    try{ const r = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "b_speichern", pruefung: offen[0]})})).json();
+    try{ const r = await (await serverFetch({event: "b_speichern", pruefung: offen[0]})).json();
       if(!r.ok && !/Batterie-Nr\. oder Datum/.test(r.error || "")) break; }catch(e){ break; }
     const p = offen.shift();
     if(batServer){ const k = batNrNorm(p.nr); batServer = batServer.filter(x => !(batNrNorm(x.nr) === k && x.datum === p.datum)); batServer.push({nr: p.nr, datum: p.datum, kunde: p.kunde, fg: p.fahrzeug, hersteller: p.hersteller, zellen: p.zellen, type: p.type, z: batWerteLesen(p.werte), von: TECHNIKER()}); }
@@ -4705,7 +4707,7 @@ let meineKunden = null;   // Kundendaten – gemeinsam für alle Techniker (Serv
 const KUNDE_SPALTEN = [["name", "D5"], ["strasse", "D6"], ["ort", "D7"], ["ansprech", "D8"], ["tel", "Q9"], ["mail", "D9"]];
 async function kundenLaden(){
   try{
-    const x = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "k_holen", seit: 0})})).json();
+    const x = await (await serverFetch({event: "k_holen", seit: 0})).json();
     if(x.ok) kunden = x.text.split("\n").slice(1).filter(z => z.trim()).map(z => { const c = z.split("\t"); return {name: c[0], strasse: c[1], ort: c[2], ansprech: c[3], tel: c[4], mail: c[5]}; });
   }catch(e){}
   meineKundenLaden();
@@ -4713,19 +4715,19 @@ async function kundenLaden(){
 let kdFehler = "";
 async function meineKundenLaden(){
   try{
-    const x = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "kd_holen"})})).json();
+    const x = await (await serverFetch({event: "kd_holen"})).json();
     kdFehler = x.ok || x.offline ? "" : (x.error || "");   // z. B. „wird gerade eingerichtet“ (verschlüsselte Kundendaten)
     if(x.ok) meineKunden = (x.text || "").split("\n").filter(z => z.trim()).map(z => { const c = z.split("\t"); return {id: c[0], firma: c[1] || "", name: c[2] || "", email: c[3] || "", tel: c[4] || "", strasse: c[5] || "", ort: c[6] || ""}; });
   }catch(e){}
   return meineKunden;
 }
 async function meineKundeSpeichern(k){
-  const r = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "kd_speichern", kd: {id: k.id || "", firma: k.firma || "", name: k.name || "", email: k.email || "", tel: k.tel || "", strasse: k.strasse || "", ort: k.ort || ""}})})).json();
+  const r = await (await serverFetch({event: "kd_speichern", kd: {id: k.id || "", firma: k.firma || "", name: k.name || "", email: k.email || "", tel: k.tel || "", strasse: k.strasse || "", ort: k.ort || ""}})).json();
   if(r.ok && r.text) k.id = r.text.trim();
   return r;
 }
 async function meineKundeLoeschen(id){
-  return (await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "kd_loeschen", kd: {id}})})).json());
+  return (await (await serverFetch({event: "kd_loeschen", kd: {id}})).json());
 }
 const kundeSchl = k => normNr(k.name) + "|" + normNr(k.ort);
 function kundeSpeichern(f, w){
@@ -4734,7 +4736,7 @@ function kundeSpeichern(f, w){
   if(k.name.replace(/\s/g, "").length < 2) return;
   if(kunden){ const i = kunden.findIndex(x => kundeSchl(x) === kundeSchl(k)); const alt = i >= 0 ? kunden[i] : {};
     const neu = {}; for(const [n] of KUNDE_SPALTEN) neu[n] = k[n] || alt[n] || ""; if(i >= 0) kunden[i] = neu; else kunden.push(neu); }
-  fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "k_speichern", kunde: k})}).catch(() => {});
+  serverFetch({event: "k_speichern", kunde: k}).catch(() => {});
 }
 // Beim Speichern eines Formulars automatisch in die gemeinsamen Kundendaten übernehmen/aktualisieren
 // (Firma = Kundenname, Name = Ansprechpartner), wenn mehr als nur der Name bekannt ist.
@@ -5715,7 +5717,7 @@ $("#kdExport").onclick = kontakteNachOutlook;
 
 /* Datensicherung: alle gemeinsamen Listen und die eigenen Daten in eine Datei sichern und wieder einspielen (z. B. beim Umzug des Servers) */
 const SICHERUNG_FORMAT = "service-mappe-datensicherung";
-const serverAnfrage = async body => (await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json());
+const serverAnfrage = async body => (await (await serverFetch(body)).json());
 const sichZeilen = x => (x.text || "").split("\n").slice(1).filter(z => z.trim()).map(z => z.split("\t"));
 async function datensicherungExport(){
   const btn = $("#sichExport"); btn.disabled = true; const alt = btn.textContent;
