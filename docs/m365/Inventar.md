@@ -3,7 +3,13 @@
 Ziel: Der Apps-Script-Server (privates Google-Konto) wird durch SharePoint ersetzt, die Anmeldung läuft über das Firmenkonto.
 Diese Liste zeigt, was der Server heute alles tut. Sie ist die Arbeitsgrundlage für den Umbau.
 
-## Wer den Server benutzt (alle sind vom Umzug betroffen)
+## Umfang (Entscheidung 30.11.2026)
+Umziehen sollen nur die **Service-Mappe** (mit Handy-Seite) und **Kundendienst Montageberichte**. Kundendienstfahrzeug, PDF zu PowerPoint und die Admin-App bleiben zunächst auf dem bisherigen Server.
+Folgen, die noch zu klären sind:
+- Der alte Server bleibt in Betrieb, solange diese Programme ihn nutzen. Das private Google-Konto entfällt dadurch noch nicht ganz.
+- Die Admin-App steuert die Benutzerliste des alten Servers. Zieht die Service-Mappe um, muss geklärt werden, wo die Admin-Schalter (Kundendienst-Freigabe, Farbe, Sperren) künftig gesetzt werden.
+
+## Wer den Server benutzt
 | Programm | Hinweis |
 | --- | --- |
 | Service-Mappe (Windows, dieses Repository) | Hauptnutzer: `formular.go`, `kundenkrypto.go`, `mbkrypto.go`, `fotos.go`, `web/index.html` |
