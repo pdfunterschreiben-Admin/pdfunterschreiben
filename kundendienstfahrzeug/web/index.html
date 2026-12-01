@@ -53,6 +53,7 @@ body::before{content:"";position:fixed;left:61%;top:60%;width:min(760px,62vw);as
 @media (prefers-color-scheme: dark){body::before{opacity:.10;filter:grayscale(.3) brightness(1.6)}}
 .wrap{position:relative;z-index:1}
 .top{z-index:30}
+.appQr{width:200px;height:200px;image-rendering:pixelated;align-self:center;border-radius:8px;border:1px solid var(--line)}
 .msec{border-top:1px solid var(--line);padding:0}
 .msec:first-child,.msec[hidden]+.msec{border-top:0}
 .msec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 2px;font:600 14px var(--f-body);color:var(--ink);border-radius:6px;user-select:none}
@@ -266,6 +267,10 @@ dialog::backdrop{background:rgba(10,15,30,.55)}
         <p class="hint">Neue Funktionen kommen hier zuerst an. Erst wenn du sie freigibst, bekommen alle anderen das Update.</p>
         <p class="hint">Nutzer, Sperren und alle Lager: <button class="link" id="openSheet">Google-Tabelle öffnen</button></p>
               </div></details>
+        <details class="msec" id="appSec"><summary>App aufs Handy</summary><div class="msecBody">
+          <canvas id="appQr" class="appQr" aria-label="QR-Code zum Herunterladen der Handy-App"></canvas>
+          <p class="hint">Mit der Handy-Kamera scannen, die App herunterladen und öffnen. Android fragt beim ersten Mal, ob Apps aus dieser Quelle installiert werden dürfen – zulassen. Danach mit derselben Arbeits-E-Mail anmelden, dann ist der Bestand auf beiden gleich.</p>
+        </div></details>
         <details class="msec"><summary>Programm</summary><div class="msecBody">
           <div class="ver"><span id="verText">Version …</span><button class="ghost" id="checkBtn" hidden>Nach Updates suchen</button></div>
           <button id="helpBtn"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>Anleitung</button>
@@ -1569,6 +1574,16 @@ $("#exportBtn").onclick = async () => {
   $("#importIn").addEventListener("change", zu);
   window.menuZu = zu; window.menuAuf = auf;
 })();
+const APP_APK = "https://github.com/pdfunterschreiben-Admin/pdfunterschreiben/releases/download/kundendienstfahrzeug-android/Kundendienstfahrzeug.apk";
+$("#appSec").addEventListener("toggle", e => {
+  const c = $("#appQr"); if(!e.target.open || c.dataset.fertig) return;
+  try{
+    const m = qrMatrix(APP_APK), n = m.length, rand = 4; c.width = c.height = n + rand * 2;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+    for(let y = 0; y < n; y++) for(let x = 0; x < n; x++) if(m[y][x]) g.fillRect(x + rand, y + rand, 1, 1);
+    c.dataset.fertig = "1";
+  }catch(err){ toast("Der QR-Code konnte nicht erstellt werden.", 5000); }
+});
 $("#helpBtn").onclick = () => $("#helpDlg").showModal();
 
 /* ---------- Updates ---------- */

@@ -258,7 +258,13 @@ const [app, mock, out = '.'] = process.argv.slice(2);
   // Soll-Bestand: Teil mit Soll 6 anlegen, Bestand auf die Hälfte senken → landet von selbst auf der Bestellliste
   await page.click('#tabBestand');
   await page.click('#neuBtn'); await page.waitForSelector('#teilDlg[open]');
-  await page.fill('#fNr', '4010-555'); await page.fill('#fName', 'Sollschraube'); await page.fill('#fMenge', '6'); await page.fill('#fSoll', '6');
+  await page.fill('#fNr', '4010-555'); await page.waitForTimeout(400);
+  // Nummernfeld formatiert/ergänzt noch – erst danach die übrigen Felder füllen und prüfen
+  for (let v = 0; v < 3; v++) {
+    await page.fill('#fName', 'Sollschraube'); await page.fill('#fMenge', '6'); await page.fill('#fSoll', '6'); await page.waitForTimeout(200);
+    if (await page.inputValue('#fNr') === '4010-555' && await page.inputValue('#fName') === 'Sollschraube') break;
+    await page.fill('#fNr', '4010-555'); await page.waitForTimeout(400);
+  }
   await shot('11-soll-dialog');
   await page.click('#teilOk');
   await page.waitForSelector('tr:has-text("Sollschraube") input.sollIn');
@@ -294,10 +300,18 @@ const [app, mock, out = '.'] = process.argv.slice(2);
   await sum('Konto').click(); await page.waitForSelector('#exportBtn', { state: 'hidden' }); assert(await page.isVisible('#userLine'), 'nur ein Abschnitt offen');
   await sum('T-Doc').click(); assert(await page.isVisible('#erwEinrichten'));
   await sum('Programm').click(); assert(await page.isVisible('#helpBtn') && await page.isVisible('#verText'));
+  await sum('App aufs Handy').click(); await page.waitForSelector('#appQr[data-fertig]');
+  const qrText = await page.evaluate(() => { const c = document.getElementById('appQr'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height);
+    // hochskalieren, damit jsQR sicher liest
+    const k = 8, o = document.createElement('canvas'); o.width = c.width * k; o.height = c.height * k; const og = o.getContext('2d'); og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, o.width, o.height);
+    const r = jsQR(og.getImageData(0, 0, o.width, o.height).data, o.width, o.height); return r && r.data; });
+  assert(/kundendienstfahrzeug-android\/Kundendienstfahrzeug\.apk$/.test(qrText || ''), 'App-QR-Code muss den APK-Link enthalten: ' + qrText);
+  await shot('13-menue-app');
+  await sum('Programm').click(); await page.waitForSelector('#helpBtn');
   await shot('13-menue');
   await page.keyboard.press('Escape'); await page.waitForSelector('#menuPanel', { state: 'hidden' });
   await page.click('#menuBtn'); await page.mouse.click(600, 500); await page.waitForSelector('#menuPanel', { state: 'hidden' });
-  ok('Burger-Menü: öffnet, Esc und Klick daneben schließen');
+  ok('Burger-Menü: öffnet, Esc und Klick daneben schließen, QR-Code zur Handy-App lesbar');
   await page.click('#menuBtn');
   await page.click('#helpBtn'); await page.waitForSelector('#helpDlg[open]'); await shot('08-anleitung'); await page.keyboard.press('Escape');
 
