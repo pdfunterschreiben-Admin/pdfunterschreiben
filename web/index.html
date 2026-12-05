@@ -4157,7 +4157,8 @@ async function geraeteAnsicht(){
 /* ---- T-Doc-Ersatzteile aus der Zwischenablage ---- */
 // Teile-Nr. wie bisher in der Excel-Vorlage: Toyota-Nummern (10/12 Zeichen) → 16070-T8B60-71, sonst „BT“ davor
 function teileNr(v){
-  const t = String(v || "").trim().toUpperCase().replace(/ /g, "");
+  // T-Doc hängt manchmal die Nummer noch einmal in Klammern an („63381F318071(#63381F318071)“): nur der Teil davor zählt
+  const t = String(v || "").replace(/\s*[(\[].*$/, "").trim().toUpperCase().replace(/ /g, "");
   if((t.length === 10 || t.length === 12) && /^[A-Z0-9]+$/.test(t)) return t.slice(0, 5) + "-" + t.slice(5, 10) + (t.length === 12 ? "-" + t.slice(10) : "");
   if(/^.{5}-.{5}/.test(t) && !/\d-\d{3}$/.test(t)) return t;
   return t.startsWith("BT") ? t : "BT" + t;
