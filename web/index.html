@@ -4602,16 +4602,20 @@ function batPruefung(w){
   return {nr: String(w.G11 || "").trim(), datum: w.AC6 || HEUTE(), kunde: w.E6 || "", fahrzeug: w.AC8 || "", hersteller: w.AH11 || "", zellen: w.J13 || "", type: w.X13 || "",
     mv: b.nv ? batKomma(b.mv) : "", ms: b.ns ? batKomma(b.ms) : "", auff: b.schlecht.map(s => s.nr).join(", "), werte: batWerteText(z)};
 }
+let batHochFehler = "";
 async function batHochladen(w){
-  const p = batPruefung(w); if(batNrNorm(p.nr).length < 2 || !p.werte) return;
+  const p = batPruefung(w);
+  if(batNrNorm(p.nr).length < 2) return "Keine Batterie-Nr. eingetragen – die Prüfung kommt nicht in den Verlauf.";
+  if(!p.werte) return "Keine Zellwerte eingetragen – die Prüfung kommt nicht in den Verlauf.";
   const offen = formState.daten._batOffen || (formState.daten._batOffen = []);
   offen.push(p); formMerken(); await batOffeneSenden();
+  return batHochFehler ? "Batterieprüfung noch nicht im Verlauf gespeichert (" + batHochFehler + ") – wird beim nächsten Mal erneut versucht." : "Batterieprüfung im gemeinsamen Verlauf gespeichert.";
 }
 async function batOffeneSenden(){
-  const offen = formState.daten._batOffen || []; if(!offen.length) return;
+  const offen = formState.daten._batOffen || []; batHochFehler = ""; if(!offen.length) return;
   while(offen.length){
     try{ const r = await (await fetch("/api/formular/geraete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({event: "b_speichern", pruefung: offen[0]})})).json();
-      if(!r.ok && !/Batterie-Nr\. oder Datum/.test(r.error || "")) break; }catch(e){ break; }
+      if(!r.ok && !/Batterie-Nr\. oder Datum/.test(r.error || "")){ batHochFehler = r.offline ? "keine Verbindung zum Server" : (r.error || "unbekannter Fehler"); break; } }catch(e){ batHochFehler = "keine Verbindung zum Programm"; break; }
     const p = offen.shift();
     if(batServer){ const k = batNrNorm(p.nr); batServer = batServer.filter(x => !(batNrNorm(x.nr) === k && x.datum === p.datum)); batServer.push({nr: p.nr, datum: p.datum, kunde: p.kunde, fg: p.fahrzeug, hersteller: p.hersteller, zellen: p.zellen, type: p.type, z: batWerteLesen(p.werte), von: TECHNIKER()}); }
   }
@@ -5105,10 +5109,10 @@ async function formSpeichern(drucken, dispo){
   }
   const vl = formState.daten._verlauf || (formState.daten._verlauf = []);
   vl.unshift({zeit: Date.now(), id: f.id, titel: f.titel, kunde: kundeName, nr: nrV, gedruckt: !!drucken, pfade, w: JSON.parse(JSON.stringify(w))});
-  vl.splice(300); kundeSpeichern(f, w); meineKundeAusFormular(f, w); if(f.id === "batterie"){ batHistEintragen(w); batHochladen(w); } formMerken();
-  if(drucken){ formMeldung("An den Drucker geschickt.", 6000); return; }
+  vl.splice(300); kundeSpeichern(f, w); meineKundeAusFormular(f, w); let batMeldung = ""; if(f.id === "batterie"){ batHistEintragen(w); batMeldung = await batHochladen(w).catch(x => "Batterieprüfung nicht gespeichert: " + (x.message || x)); } formMerken();
+  if(drucken){ formMeldung("An den Drucker geschickt." + (batMeldung ? " " + batMeldung : ""), batMeldung ? 12000 : 6000); return; }
   // Das „Speichern unter“-Fenster darf der Browser nur direkt nach einem Klick öffnen – deshalb eigene Knöpfe
-  const e = $("#formStatus"); clearTimeout(formMeldT); e.hidden = false; e.textContent = "Fertig – jetzt speichern: ";
+  const e = $("#formStatus"); clearTimeout(formMeldT); e.hidden = false; e.textContent = (batMeldung ? batMeldung + " " : "") + "Fertig – jetzt speichern: ";
   const knopf = (t, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.marginLeft = "6px"; b.onclick = fn; e.appendChild(b); return b; };
   const klick = (data, ext, typ, mime) => async ev => {
     try{ const n = await speichern(data, ext, typ, mime); if(n){ ev.target.textContent = "✓ " + n; ev.target.disabled = true; } }
