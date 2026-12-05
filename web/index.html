@@ -4172,6 +4172,7 @@ function teilName(t){
 }
 // Ersatzteile aus T-Doc automatisch übernehmen, sobald man aus T-Doc ins Programm zurückwechselt
 let tdocAuto = null, tdocAutoLaeuft = false;
+let tdocProtokoll = "";   // Diagnose der letzten Übernahme (Testversion)
 async function tdocAutoPruefen(){
   if(!tdocAuto || tdocAutoLaeuft || document.hidden || !document.hasFocus()) return;
   if(!document.body.contains(tdocAuto.b) || !tdocAuto.b.offsetParent) return;   // Formular mit Ersatzteilen ist gerade nicht offen
@@ -4195,20 +4196,25 @@ function tdocWerkzeug(f, w){
     const [SA, SN, SB] = tab.s.map(c => c[0]);
     const da = new Set(tabZeilen(tab, w).map(r => (w[SN + r] || "").trim()).filter(Boolean));
     const schon = n => da.has(teileNr(n));
-    let n = 0, summiert = 0, vorhanden = 0; const dieseRunde = {};   // Teile-Nr. → Zeile, die in diesem Durchgang angelegt wurde
+    let n = 0, summiert = 0, vorhanden = 0; const dieseRunde = {};
+    const prot = ["T-Doc-Übernahme " + new Date().toLocaleString("de-DE"), "Zwischenablage (" + t.split("\n").length + " Zeilen, Spalten: Menge | Nummer | Name | Bemerkung):"];
+    for(const z of t.split("\n").slice(1)) prot.push("  " + JSON.stringify(z.split("\t")));
+    prot.push("Ergebnis je Zeile:");   // Teile-Nr. → Zeile, die in diesem Durchgang angelegt wurde
     for(const z of t.split("\n").slice(1)){
-      const [mg, nr, nm, bm] = z.split("\t"); if(!nr) continue;
+      const [mg, nr, nm, bm] = z.split("\t"); if(!nr){ prot.push("  ohne Nummer übersprungen: " + JSON.stringify(z)); continue; }
       const tn = teileNr(nr);
       if(dieseRunde[tn]){   // dieselbe Teile-Nr. steht mehrfach in der Ablage: Menge zur vorhandenen Zeile addieren statt weglassen
         const alt = parseFloat(String(w[SA + dieseRunde[tn]]).replace(",", ".")) || 1, neu = parseFloat(String(mg || "1").replace(",", ".")) || 1;
-        w[SA + dieseRunde[tn]] = String(alt + neu); summiert++; continue;
+        w[SA + dieseRunde[tn]] = String(alt + neu); summiert++; prot.push("  " + tn + ": Menge addiert (jetzt " + w[SA + dieseRunde[tn]] + ")"); continue;
       }
-      if(schon(nr)){ vorhanden++; continue; }
+      if(schon(nr)){ vorhanden++; prot.push("  " + tn + ": steht schon in der Tabelle – übersprungen"); continue; }
       let frei = tabZeilen(tab, w).find(r => !w[SA + r] && !w[SN + r] && !w[SB + r]);
       if(!frei){ w["#mehr"] = (w["#mehr"] || 0) + 1; frei = tabZeilen(tab, w).pop(); }
-      w[SA + frei] = mg || "1"; w[SN + frei] = tn; w[SB + frei] = teilName(nm || bm); da.add(tn); dieseRunde[tn] = frei; n++;
+      w[SA + frei] = mg || "1"; w[SN + frei] = tn; w[SB + frei] = teilName(nm || bm); da.add(tn); dieseRunde[tn] = frei; n++; prot.push("  " + tn + ": eingetragen in Zeile " + frei + " (Menge " + w[SA + frei] + ", „" + w[SB + frei] + "“)");
     }
     if(still && !n && !summiert) return;
+    prot.push("Zusammen: " + n + " neu, " + summiert + " addiert, " + vorhanden + " schon vorhanden.");
+    tdocProtokoll = prot.join("\n");
     formMerken(); formRender();
     formMeldung(n || summiert ? `${n} Ersatzteil(e) aus T-Doc eingefügt` + (summiert ? ` (${summiert}× gleiche Teile-Nr.: Menge addiert)` : "") + (vorhanden ? `, ${vorhanden} standen schon in der Tabelle` : "") + "." : "Diese Teile stehen schon in der Tabelle.");
     try{ await navigator.clipboard.writeText("TDOC-EINGEFUEGT"); }catch(e){}
@@ -4217,7 +4223,9 @@ function tdocWerkzeug(f, w){
   tdocAuto = {b, einfuegen};   // beim Zurückwechseln aus T-Doc automatisch einfügen
   const et = document.createElement("button"); et.type = "button"; et.textContent = "📋 Ersatzteilliste";
   et.onclick = () => etOeffnen(f, w);
-  r.append(b, et, e, s); return r;
+  const dg = document.createElement("button"); dg.type = "button"; dg.className = "ghost"; dg.textContent = "🔍 Diagnose kopieren"; dg.title = "Testversion: kopiert, was aus T-Doc kam und was daraus wurde – zum Einfügen in den Chat";
+  dg.onclick = async () => { if(!tdocProtokoll){ formMeldung("Noch keine T-Doc-Übernahme in dieser Sitzung."); return; } try{ await navigator.clipboard.writeText(tdocProtokoll); formMeldung("Diagnose kopiert – jetzt in den Chat einfügen."); }catch(x){ formMeldung("Kopieren nicht möglich."); } };
+  r.append(b, et, e, dg, s); return r;
 }
 /* ---- Batterieprüfung: Zellwerte bewerten, per Foto oder Sprache eintragen, Befund vorschlagen ---- */
 const BAT_GRENZ = {vMin: 1.9, vAbw: 0.05, sMin: 1.24, sAbw: 0.03};
