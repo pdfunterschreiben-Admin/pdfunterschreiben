@@ -4196,13 +4196,14 @@ function tdocWerkzeug(f, w){
     const [SA, SN, SB] = tab.s.map(c => c[0]);
     const da = new Set(tabZeilen(tab, w).map(r => (w[SN + r] || "").trim()).filter(Boolean));
     const schon = n => da.has(teileNr(n));
-    let n = 0, summiert = 0, vorhanden = 0; const dieseRunde = {};
+    let n = 0, summiert = 0, vorhanden = 0; const dieseRunde = {}, beliebig = [];
     const prot = ["T-Doc-Übernahme " + new Date().toLocaleString("de-DE"), "Zwischenablage (" + t.split("\n").length + " Zeilen, Spalten: Menge | Nummer | Name | Bemerkung):"];
     for(const z of t.split("\n").slice(1)) prot.push("  " + JSON.stringify(z.split("\t")));
     prot.push("Ergebnis je Zeile:");   // Teile-Nr. → Zeile, die in diesem Durchgang angelegt wurde
     for(const z of t.split("\n").slice(1)){
-      const [mg, nr, nm, bm] = z.split("\t"); if(!nr){ prot.push("  ohne Nummer übersprungen: " + JSON.stringify(z)); continue; }
+      let [mg, nr, nm, bm] = z.split("\t"); if(!nr){ prot.push("  ohne Nummer übersprungen: " + JSON.stringify(z)); continue; }
       const tn = teileNr(nr);
+      if(String(mg).trim() === "99"){ mg = "1"; beliebig.push(tn); }   // T-Doc liefert 99 = „beliebige Menge“: auf 1 setzen, Stückzahl muss der Techniker anpassen
       if(dieseRunde[tn]){   // dieselbe Teile-Nr. steht mehrfach in der Ablage: Menge zur vorhandenen Zeile addieren statt weglassen
         const alt = parseFloat(String(w[SA + dieseRunde[tn]]).replace(",", ".")) || 1, neu = parseFloat(String(mg || "1").replace(",", ".")) || 1;
         w[SA + dieseRunde[tn]] = String(alt + neu); summiert++; prot.push("  " + tn + ": Menge addiert (jetzt " + w[SA + dieseRunde[tn]] + ")"); continue;
@@ -4216,7 +4217,7 @@ function tdocWerkzeug(f, w){
     prot.push("Zusammen: " + n + " neu, " + summiert + " addiert, " + vorhanden + " schon vorhanden.");
     tdocProtokoll = prot.join("\n");
     formMerken(); formRender();
-    formMeldung(n || summiert ? `${n} Ersatzteil(e) aus T-Doc eingefügt` + (summiert ? ` (${summiert}× gleiche Teile-Nr.: Menge addiert)` : "") + (vorhanden ? `, ${vorhanden} standen schon in der Tabelle` : "") + "." : "Diese Teile stehen schon in der Tabelle.");
+    formMeldung(n || summiert ? `${n} Ersatzteil(e) aus T-Doc eingefügt` + (summiert ? ` (${summiert}× gleiche Teile-Nr.: Menge addiert)` : "") + (vorhanden ? `, ${vorhanden} standen schon in der Tabelle` : "") + "." + (beliebig.length ? ` Menge 99 (beliebig) auf 1 gesetzt bei ${beliebig.join(", ")} – bitte Stückzahl anpassen.` : "") : "Diese Teile stehen schon in der Tabelle.");
     try{ await navigator.clipboard.writeText("TDOC-EINGEFUEGT"); }catch(e){}
   };
   b.onclick = () => einfuegen(false);
