@@ -4194,15 +4194,22 @@ function tdocWerkzeug(f, w){
     const [SA, SN, SB] = tab.s.map(c => c[0]);
     const da = new Set(tabZeilen(tab, w).map(r => (w[SN + r] || "").trim()).filter(Boolean));
     const schon = n => da.has(teileNr(n));
-    let n = 0;
+    let n = 0, summiert = 0, vorhanden = 0; const dieseRunde = {};   // Teile-Nr. → Zeile, die in diesem Durchgang angelegt wurde
     for(const z of t.split("\n").slice(1)){
-      const [mg, nr, nm, bm] = z.split("\t"); if(!nr || schon(nr)) continue;
+      const [mg, nr, nm, bm] = z.split("\t"); if(!nr) continue;
+      const tn = teileNr(nr);
+      if(dieseRunde[tn]){   // dieselbe Teile-Nr. steht mehrfach in der Ablage: Menge zur vorhandenen Zeile addieren statt weglassen
+        const alt = parseFloat(String(w[SA + dieseRunde[tn]]).replace(",", ".")) || 1, neu = parseFloat(String(mg || "1").replace(",", ".")) || 1;
+        w[SA + dieseRunde[tn]] = String(alt + neu); summiert++; continue;
+      }
+      if(schon(nr)){ vorhanden++; continue; }
       let frei = tabZeilen(tab, w).find(r => !w[SA + r] && !w[SN + r] && !w[SB + r]);
       if(!frei){ w["#mehr"] = (w["#mehr"] || 0) + 1; frei = tabZeilen(tab, w).pop(); }
-      w[SA + frei] = mg || "1"; w[SN + frei] = teileNr(nr); w[SB + frei] = teilName(nm || bm); da.add(teileNr(nr)); n++;
+      w[SA + frei] = mg || "1"; w[SN + frei] = tn; w[SB + frei] = teilName(nm || bm); da.add(tn); dieseRunde[tn] = frei; n++;
     }
-    if(still && !n) return;
-    formMerken(); formRender(); formMeldung(n ? `${n} Ersatzteil(e) aus T-Doc eingefügt.` : "Diese Teile stehen schon in der Tabelle.");
+    if(still && !n && !summiert) return;
+    formMerken(); formRender();
+    formMeldung(n || summiert ? `${n} Ersatzteil(e) aus T-Doc eingefügt` + (summiert ? ` (${summiert}× gleiche Teile-Nr.: Menge addiert)` : "") + (vorhanden ? `, ${vorhanden} standen schon in der Tabelle` : "") + "." : "Diese Teile stehen schon in der Tabelle.");
     try{ await navigator.clipboard.writeText("TDOC-EINGEFUEGT"); }catch(e){}
   };
   b.onclick = () => einfuegen(false);
