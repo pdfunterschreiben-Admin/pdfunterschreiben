@@ -4241,9 +4241,7 @@ function tdocWerkzeug(f, w){
   tdocAuto = {b, einfuegen};   // beim Zurückwechseln aus T-Doc automatisch einfügen
   const et = document.createElement("button"); et.type = "button"; et.textContent = "📋 Ersatzteilliste";
   et.onclick = () => etOeffnen(f, w);
-  const dg = document.createElement("button"); dg.type = "button"; dg.className = "ghost"; dg.textContent = "🔍 Diagnose kopieren"; dg.title = "Testversion: kopiert, was aus T-Doc kam und was daraus wurde – zum Einfügen in den Chat";
-  dg.onclick = async () => { if(!tdocProtokoll){ formMeldung("Noch keine T-Doc-Übernahme in dieser Sitzung."); return; } try{ await navigator.clipboard.writeText(tdocProtokoll); formMeldung("Diagnose kopiert – jetzt in den Chat einfügen."); }catch(x){ formMeldung("Kopieren nicht möglich."); } };
-  r.append(b, et, e, dg, s); return r;
+  r.append(b, et, e, s); return r;
 }
 /* ---- Batterieprüfung: Zellwerte bewerten, per Foto oder Sprache eintragen, Befund vorschlagen ---- */
 const BAT_GRENZ = {vMin: 1.9, vAbw: 0.05, sMin: 1.24, sAbw: 0.03};
