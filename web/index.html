@@ -665,6 +665,13 @@ body{padding-bottom:172px}
   </form>
 </dialog>
 
+<dialog id="tdocInfoDlg" style="width:min(560px,calc(100vw - 32px))">
+  <form method="dialog" class="dlg">
+    <div class="dlg-head"><strong>Ersatzteile aus T-Doc</strong></div>
+    <div class="dlg-body"><div id="tdocInfoText" style="white-space:pre-line;line-height:1.5"></div></div>
+    <div class="dlg-foot" style="display:flex;justify-content:flex-end;padding:12px 16px"><button type="submit" id="tdocInfoOk">OK</button></div>
+  </form>
+</dialog>
 <dialog id="wartDlg">
   <form method="dialog" class="dlg" onsubmit="return false">
     <div class="dlg-head"><strong>Wartungspläne</strong><button type="button" class="ghost" id="wartClose">Schließen</button></div>
@@ -4218,8 +4225,16 @@ function tdocWerkzeug(f, w){
     prot.push("Zusammen: " + n + " neu, " + summiert + " addiert, " + vorhanden + " schon vorhanden.");
     tdocProtokoll = prot.join("\n");
     formMerken(); formRender();
-    const addTxt = Object.keys(addiert).map(k => `${k} → ${addiert[k]} Stück`).join(", ");
-    formMeldung(n || summiert ? `${n} Ersatzteil(e) aus T-Doc eingefügt.` + (summiert ? ` Gleiche Teile-Nr. kam mehrfach – Stückzahl zusammengezählt: ${addTxt}.` : "") + (vorhanden ? ` Schon in der Tabelle (nicht erneut eingefügt): ${schonDa.join(", ")}.` : "") + (beliebig.length ? ` Menge 99 (beliebig) von T-Doc: Stückzahl leer gelassen bei ${beliebig.join(", ")} – bitte eintragen.` : "") : "Diese Teile stehen schon in der Tabelle.");
+    const addTxt = Object.keys(addiert).map(k => `• ${k}: jetzt ${addiert[k]} Stück`).join("\n");
+    const zeilen = [];
+    if(n || summiert) zeilen.push(`${n} Ersatzteil(e) aus T-Doc eingefügt.`);
+    if(summiert) zeilen.push(`Gleiche Teile-Nr. kam mehrfach – Stückzahl zusammengezählt:\n${addTxt}`);
+    if(vorhanden) zeilen.push(`Schon in der Tabelle (nicht erneut eingefügt):\n${schonDa.map(x => "• " + x).join("\n")}`);
+    if(beliebig.length) zeilen.push(`Menge 99 (beliebig) von T-Doc – Stückzahl leer gelassen, bitte eintragen:\n${beliebig.map(x => "• " + x).join("\n")}`);
+    if(!zeilen.length) zeilen.push("Diese Teile stehen schon in der Tabelle.");
+    // Bei Besonderheiten bleibt der Hinweis stehen, bis man OK klickt; sonst wie bisher kurz eingeblendet
+    if(summiert || vorhanden || beliebig.length){ $("#tdocInfoText").textContent = zeilen.join("\n\n"); $("#tdocInfoDlg").showModal(); }
+    else formMeldung(zeilen.join(" "));
     try{ await navigator.clipboard.writeText("TDOC-EINGEFUEGT"); }catch(e){}
   };
   b.onclick = () => einfuegen(false);
