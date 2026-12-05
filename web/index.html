@@ -4196,7 +4196,7 @@ function tdocWerkzeug(f, w){
     const [SA, SN, SB] = tab.s.map(c => c[0]);
     const da = new Set(tabZeilen(tab, w).map(r => (w[SN + r] || "").trim()).filter(Boolean));
     const schon = n => da.has(teileNr(n));
-    let n = 0, summiert = 0, vorhanden = 0; const dieseRunde = {}, beliebig = [];
+    let n = 0, summiert = 0, vorhanden = 0; const dieseRunde = {}, beliebig = [], addiert = {}, schonDa = [];
     const prot = ["T-Doc-Übernahme " + new Date().toLocaleString("de-DE"), "Zwischenablage (" + t.split("\n").length + " Zeilen, Spalten: Menge | Nummer | Name | Bemerkung):"];
     for(const z of t.split("\n").slice(1)) prot.push("  " + JSON.stringify(z.split("\t")));
     prot.push("Ergebnis je Zeile:");   // Teile-Nr. → Zeile, die in diesem Durchgang angelegt wurde
@@ -4207,9 +4207,9 @@ function tdocWerkzeug(f, w){
       if(dieseRunde[tn]){
         if(leerMenge || !String(w[SA + dieseRunde[tn]]).trim()) continue;   // beliebige Menge: bleibt leer   // dieselbe Teile-Nr. steht mehrfach in der Ablage: Menge zur vorhandenen Zeile addieren statt weglassen
         const alt = parseFloat(String(w[SA + dieseRunde[tn]]).replace(",", ".")) || 1, neu = parseFloat(String(mg || "1").replace(",", ".")) || 1;
-        w[SA + dieseRunde[tn]] = String(alt + neu); summiert++; prot.push("  " + tn + ": Menge addiert (jetzt " + w[SA + dieseRunde[tn]] + ")"); continue;
+        w[SA + dieseRunde[tn]] = String(alt + neu); summiert++; addiert[tn] = w[SA + dieseRunde[tn]]; prot.push("  " + tn + ": Menge addiert (jetzt " + w[SA + dieseRunde[tn]] + ")"); continue;
       }
-      if(schon(nr)){ vorhanden++; prot.push("  " + tn + ": steht schon in der Tabelle – übersprungen"); continue; }
+      if(schon(nr)){ vorhanden++; schonDa.push(tn); prot.push("  " + tn + ": steht schon in der Tabelle – übersprungen"); continue; }
       let frei = tabZeilen(tab, w).find(r => !w[SA + r] && !w[SN + r] && !w[SB + r]);
       if(!frei){ w["#mehr"] = (w["#mehr"] || 0) + 1; frei = tabZeilen(tab, w).pop(); }
       w[SA + frei] = leerMenge ? "" : (mg || "1"); w[SN + frei] = tn; w[SB + frei] = teilName(nm || bm); da.add(tn); dieseRunde[tn] = frei; n++; prot.push("  " + tn + ": eingetragen in Zeile " + frei + " (Menge " + w[SA + frei] + ", „" + w[SB + frei] + "“)");
@@ -4218,7 +4218,8 @@ function tdocWerkzeug(f, w){
     prot.push("Zusammen: " + n + " neu, " + summiert + " addiert, " + vorhanden + " schon vorhanden.");
     tdocProtokoll = prot.join("\n");
     formMerken(); formRender();
-    formMeldung(n || summiert ? `${n} Ersatzteil(e) aus T-Doc eingefügt` + (summiert ? ` (${summiert}× gleiche Teile-Nr.: Menge addiert)` : "") + (vorhanden ? `, ${vorhanden} standen schon in der Tabelle` : "") + "." + (beliebig.length ? ` Menge 99 (beliebig) von T-Doc: Stückzahl leer gelassen bei ${beliebig.join(", ")} – bitte eintragen.` : "") : "Diese Teile stehen schon in der Tabelle.");
+    const addTxt = Object.keys(addiert).map(k => `${k} → ${addiert[k]} Stück`).join(", ");
+    formMeldung(n || summiert ? `${n} Ersatzteil(e) aus T-Doc eingefügt.` + (summiert ? ` Gleiche Teile-Nr. kam mehrfach – Stückzahl zusammengezählt: ${addTxt}.` : "") + (vorhanden ? ` Schon in der Tabelle (nicht erneut eingefügt): ${schonDa.join(", ")}.` : "") + (beliebig.length ? ` Menge 99 (beliebig) von T-Doc: Stückzahl leer gelassen bei ${beliebig.join(", ")} – bitte eintragen.` : "") : "Diese Teile stehen schon in der Tabelle.");
     try{ await navigator.clipboard.writeText("TDOC-EINGEFUEGT"); }catch(e){}
   };
   b.onclick = () => einfuegen(false);
