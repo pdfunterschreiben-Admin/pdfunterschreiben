@@ -298,7 +298,6 @@ dialog::backdrop{background:rgba(10,15,30,.55)}
 .form-raster td{padding:1px 3px}.form-raster td:first-child{width:30px;text-align:right;color:var(--muted,#667)}
 .form-raster input{font:inherit;width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--line,#ccc);border-radius:6px;background:var(--bg,#fff);color:inherit;min-width:0}
 .form-raster input.cursor{outline:3px solid #1570ef;outline-offset:1px;background:#eff6ff}
-.form-raster input.auto{font-style:italic;color:#667085;background:#f2f4f7}
 .form-raster input.warn{border-color:#d92d20;background:#fdecea;color:#912018}
 .form-raster input.schlechter{box-shadow:inset 0 -3px 0 #f79009}
 .form-raster input::placeholder{color:#98a2b3;opacity:1}
@@ -3430,7 +3429,7 @@ function formRender(){
           for(const row of x.r){
             const tr = document.createElement("tr"); const n = document.createElement("td"); n.textContent = (nr++) + "."; tr.appendChild(n);
             for(const sp of [cv, cs]){ const td = document.createElement("td"); const i = document.createElement("input"); const z = sp + row; i.inputMode = "decimal";
-              i.value = w[z] || ""; i.dataset.zelle = z; i.oninput = () => { if(w._auto) delete w._auto[z]; set(z, i.value); batMarkieren(f, w, ra); }; td.appendChild(i); tr.appendChild(td); }
+              i.value = w[z] || ""; i.dataset.zelle = z; i.oninput = () => { set(z, i.value); batMarkieren(f, w, ra); }; td.appendChild(i); tr.appendChild(td); }
             tb.appendChild(tr);
           }
           t.appendChild(tb); ra.appendChild(t);
@@ -4264,28 +4263,21 @@ function alleSync(daten){
   return p;
 }
 const batKomma = (v, n = 2) => v.toFixed(n).replace(".", ",");
-// Automatisch aufgefüllte Zellwerte (keine Messung): w._auto[Feld] = Wert; ändert man den Wert, zählt er wieder als gemessen
-const batAuto = (w, k) => !!(w._auto && w[k] && w._auto[k] === w[k]);
+// Restliche Zellen mit dem Mittelwert der schon eingetragenen Werte auffüllen (ab 3 Werten, je Volt und Säure) – danach ganz normale Werte
 function batAuffuellen(f, w){
   const n = batAnzahl(f), z = batZellen(f).slice(0, n), meld = [];
-  w._auto = w._auto || {};
   for(const [feld, name] of [["zv", "Volt"], ["zs", "Säure"]]){
-    const echt = z.filter(c => w[c[feld]] && !batAuto(w, c[feld])).map(c => etZahl(w[c[feld]])).filter(v => v > 0);
+    const echt = z.filter(c => w[c[feld]]).map(c => etZahl(w[c[feld]])).filter(v => v > 0);
     const leer = z.filter(c => !w[c[feld]]);
     if(!leer.length) continue;
     if(echt.length < 3){ meld.push(name + ": erst mindestens 3 Werte eintragen (" + echt.length + " vorhanden)"); continue; }
     const mw = batKomma(echt.reduce((a, b) => a + b, 0) / echt.length);
-    for(const c of leer){ w[c[feld]] = mw; w._auto[c[feld]] = mw; }
+    for(const c of leer) w[c[feld]] = mw;
     meld.push(name + ": " + leer.length + " Zelle(n) mit " + mw + " aufgefüllt");
   }
   if(!meld.length) meld.push("Alle " + n + " Zellen haben schon Werte.");
   formMerken(); batNeuZeichnen(f, w);
-  formMeldung(meld.join(" · ") + ". Grau = nicht gemessen; wird nicht bewertet und kommt nicht in den Verlauf. Gemessene Werte einfach darüberschreiben.", 12000);
-}
-function batAufgefuelltWeg(f, w){
-  let c = 0; for(const k of Object.keys(w._auto || {})) if(batAuto(w, k)){ w[k] = ""; c++; }
-  w._auto = {}; formMerken(); batNeuZeichnen(f, w);
-  formMeldung(c ? c + " aufgefüllte Werte entfernt." : "Es gibt keine aufgefüllten Werte.", 5000);
+  formMeldung(meld.join(" · ") + ".", 8000);
 }
 function batZellen(f){
   const ra = f.abschnitte.flatMap(a => a.felder).find(x => x.t === "raster"); const out = [];
@@ -4293,7 +4285,7 @@ function batZellen(f){
   return out;
 }
 function batBewerten(f, w){
-  const g = batGrenz(), z = batZellen(f).map(c => ({...c, v: batAuto(w, c.zv) ? 0 : etZahl(w[c.zv]), s: batAuto(w, c.zs) ? 0 : etZahl(w[c.zs])}));
+  const g = batGrenz(), z = batZellen(f).map(c => ({...c, v: etZahl(w[c.zv]), s: etZahl(w[c.zs])}));
   const vs = z.filter(c => c.v).map(c => c.v), ss = z.filter(c => c.s).map(c => c.s);
   const mv = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : 0, ms = ss.length ? ss.reduce((a, b) => a + b, 0) / ss.length : 0;
   const schlecht = [], rot = new Set();
@@ -4308,7 +4300,6 @@ function batBewerten(f, w){
 function batMarkieren(f, w, ra){
   const b = batBewerten(f, w); batVerlaufAnzeigen(f, w, ra);
   for(const i of ra.querySelectorAll("input[data-zelle]")) i.classList.toggle("warn", b.rot.has(i.dataset.zelle));
-  for(const i of ra.querySelectorAll("input[data-zelle]")) i.classList.toggle("auto", batAuto(w, i.dataset.zelle));
   const inf = ra.parentElement && ra.parentElement.querySelector(".bat-info"); if(!inf) return;
   if(!b.nv && !b.ns){ inf.textContent = ""; return; }
   inf.textContent = [b.nv ? "Mittel " + batKomma(b.mv) + " V (" + b.nv + " Zellen)" : "", b.ns ? "Säure Mittel " + batKomma(b.ms) + " kg/l" : "",
@@ -4450,7 +4441,6 @@ function zellenWerkzeug(f, w){
   rh.innerHTML = '<option value="volt">Ansage: erst alle Volt, dann Säure</option><option value="saeure">Ansage: erst alle Säure, dann Volt</option><option value="abwechselnd">Ansage: je Zelle Volt + Säure</option>';
   rh.value = batReihe(); rh.onchange = () => { merkSetzen("§batReihe", JSON.stringify(rh.value)); formMerken(); if(batSR){ const fe = batFelder(f); batCursor(f, Math.max(0, fe.findIndex(z => !w[z]))); } };
   const af = document.createElement("button"); af.type = "button"; af.textContent = "⏩ Restliche Zellen auffüllen"; af.title = "Trägt in alle leeren Zellen den Mittelwert der schon eingetragenen Werte ein – getrennt für Volt und Säure, ab 3 Werten";
-  const aw = document.createElement("button"); aw.type = "button"; aw.className = "ghost"; aw.textContent = "↩ Aufgefüllte entfernen"; aw.title = "Löscht die automatisch aufgefüllten Werte wieder";
   const bf = document.createElement("button"); bf.type = "button"; bf.textContent = "💡 Befund vorschlagen";
   const gk = document.createElement("button"); gk.type = "button"; gk.className = "ghost"; gk.textContent = "⚙ Grenzwerte";
   const st = document.createElement("span"); st.className = "hint";
@@ -4482,8 +4472,8 @@ function zellenWerkzeug(f, w){
   hb.onclick = () => tsHandy({...f, id: "zellen"}, w, st, qr, hb, b => batFoto(f, w, b, st));
   sp.onclick = () => batSprache(f, w, sp);
   bf.onclick = () => batBefund(f, w);
-  af.onclick = () => batAuffuellen(f, w); aw.onclick = () => batAufgefuelltWeg(f, w);
-  r.append(lab, hb, sp, rh, af, aw, bf, gk, st); d.append(r, qr, gz);
+  af.onclick = () => batAuffuellen(f, w);
+  r.append(lab, hb, sp, rh, af, bf, gk, st); d.append(r, qr, gz);
   const h = document.createElement("span"); h.className = "hint"; h.textContent = "Rot = auffällige Zelle (unter Grenzwert oder deutlich unter dem Mittelwert). Ansage beginnt beim angeklickten Feld (sonst beim ersten freien) und hört nach der Zellenzahl aus „Besteht aus“ auf."; d.appendChild(h);
   return d;
 }
@@ -4510,7 +4500,7 @@ function batHistLokal(){
 function batHistEintragen(w, zeit, h = batHistLokal()){
   const nr = batNrNorm(w.G11); if(nr.length < 2) return;
   const f = FORMULARE.find(x => x.id === "batterie"), z = {};
-  for(const c of batZellen(f)){ if(w[c.zv] && !batAuto(w, c.zv)) z[c.zv] = w[c.zv]; if(w[c.zs] && !batAuto(w, c.zs)) z[c.zs] = w[c.zs]; }
+  for(const c of batZellen(f)){ if(w[c.zv]) z[c.zv] = w[c.zv]; if(w[c.zs]) z[c.zs] = w[c.zs]; }
   if(!Object.keys(z).length) return;
   const l = (h[nr] || []).filter(e => e.datum !== (w.AC6 || ""));   // gleiche Prüfung (Datum) nur einmal
   l.unshift({zeit: zeit || Date.now(), datum: w.AC6 || "", nr: String(w.G11 || "").trim(), kunde: w.E6 || "", fg: w.AC8 || "", hersteller: w.AH11 || "", zellen: w.J13 || "", type: w.X13 || "", von: TECHNIKER(), z});
@@ -4624,7 +4614,7 @@ function batServerLaden(neu){
 }
 function batPruefung(w){
   const f = FORMULARE.find(x => x.id === "batterie"), b = batBewerten(f, w), z = {};
-  for(const c of batZellen(f)){ if(w[c.zv] && !batAuto(w, c.zv)) z[c.zv] = w[c.zv]; if(w[c.zs] && !batAuto(w, c.zs)) z[c.zs] = w[c.zs]; }
+  for(const c of batZellen(f)){ if(w[c.zv]) z[c.zv] = w[c.zv]; if(w[c.zs]) z[c.zs] = w[c.zs]; }
   return {nr: String(w.G11 || "").trim(), datum: w.AC6 || HEUTE(), kunde: w.E6 || "", fahrzeug: w.AC8 || "", hersteller: w.AH11 || "", zellen: w.J13 || "", type: w.X13 || "",
     mv: b.nv ? batKomma(b.mv) : "", ms: b.ns ? batKomma(b.ms) : "", auff: b.schlecht.map(s => s.nr).join(", "), werte: batWerteText(z)};
 }
