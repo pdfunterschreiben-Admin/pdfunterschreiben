@@ -175,6 +175,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("/api/formular/register", a.handleFormularRegister)
 	mux.HandleFunc("/api/formular/sicherung", a.handleFormularSicherung)
 	mux.HandleFunc("/api/formular/uebergabe", a.handleFormularUebergabe)
+	mux.HandleFunc("/api/formular/uebergabefoto", a.handleFormularUebergabeFoto)
 	mux.HandleFunc("/api/formular/handykoppeln", a.handleFormularHandyKoppeln)
 	mux.HandleFunc("/api/formular/ablage", a.handleFormularAblage)
 	mux.HandleFunc("/api/open", func(w http.ResponseWriter, r *http.Request) {

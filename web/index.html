@@ -3112,7 +3112,8 @@ const FORMULARE = [
       {t: "kreuz", n: "Check Box 27", l: "Brandgefahr"}, {t: "kreuz", n: "Check Box 28", l: "Gefahr durch elektrischen Schlag"},
       {t: "kreuz", n: "Check Box 29", l: "Mechanische Gefahr"},
       {t: "kreuz", n: "Check Box 30", l: "Prüfergebnis mängelfrei", d: true}, {t: "kreuz", n: "Check Box 33", l: "Prüfplakette angebracht", d: true},
-      {t: "kreuz", n: "Check Box 31", l: "Entspricht der BetrSichV", d: true}, {t: "kreuz", n: "Check Box 32", l: "Entspricht nicht der BetrSichV"}]}]},
+      {t: "kreuz", n: "Check Box 31", l: "Entspricht der BetrSichV", d: true}, {t: "kreuz", n: "Check Box 32", l: "Entspricht nicht der BetrSichV"}]},
+    {titel: "Fotos (werden an die E-Mail angehängt)", werkzeug: "fotos", felder: []}]},
   {id: "reparatur", titel: "Reparaturauftrag / Kostenvoranschlag", blatt: "Rep.auftrag+Kostenvor.", abschnitte: [
     {titel: "Auftrag", felder: [
       {t: "x", z: "G2", l: "Reparaturauftrag"}, {t: "x", z: "I2", l: "Kostenvoranschlag"},
@@ -5220,10 +5221,25 @@ async function entwurfUebernehmen(u){
     else if(/^[A-Z]{1,3}[0-9]{1,4}$/.test(k)) neu[k] = String(v);
   }
   neu._datumTag = HEUTE();   // das Datum aus dem Entwurf bleibt stehen
+  // Fotos vom Handy (Typenschild, Messgerät …): kommen in die Fotoliste des Formulars und hängen an den E-Mails mit
+  formFotoLeeren("pruefung");
+  const zumLesen = []; let fotoFehl = 0;
+  for(const fo of (u.fotos || [])){
+    try{
+      const r = await fetch("/api/formular/uebergabefoto?id=" + encodeURIComponent(u.id) + "&nr=" + fo.nr, {cache: "no-store"});
+      if(!r.ok) throw new Error("kein Foto");
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      formFotoListe("pruefung").push({bytes, url: URL.createObjectURL(new Blob([bytes], {type: "image/jpeg"}))});
+      if(fo.art !== "sonst") zumLesen.push(bytes);
+    }catch(e){ fotoFehl++; }
+  }
   formState.daten.pruefung = neu; formState.akt = "pruefung";
   formMerken(); formRender();
   if(!u.uebernommen){ try{ await fetch("/api/formular/uebergabe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: u.id})}); }catch(e){} }
-  formMeldung("Entwurf übernommen: " + (u.titel || "Prüfprotokoll") + (u.von ? " (von " + u.von + ")" : "") + ". Jetzt Auftrag, Unterschrift usw. ergänzen.", 9000);
+  formMeldung("Entwurf übernommen: " + (u.titel || "Prüfprotokoll") + (u.von ? " (von " + u.von + ")" : "") + (u.fotos && u.fotos.length ? " mit " + (u.fotos.length - fotoFehl) + " Foto(s)" : "") + ". Jetzt Auftrag, Unterschrift usw. ergänzen." + (fotoFehl ? " " + fotoFehl + " Foto(s) konnten nicht geladen werden." : ""), 9000);
+  if(zumLesen.length && confirm(zumLesen.length + " Foto(s) von Typenschild bzw. Messgerät sind dabei.\n\nJetzt Typenschild-Daten und Messwerte daraus einlesen?\n\nOK = einlesen (überschreibt Typenschild-Felder und Messwerte, bitte danach kurz prüfen)\nAbbrechen = so lassen, wie am Handy eingetragen")){
+    await tsLesen(f, neu, zumLesen, {textContent: ""});
+  }
 }
 async function lpKoppelZeigen(neu){
   let r = {}; try{ r = await (await fetch("/api/formular/handykoppeln", neu ? {method: "POST", body: JSON.stringify({neu: true})} : {cache: "no-store"})).json(); }catch(e){}

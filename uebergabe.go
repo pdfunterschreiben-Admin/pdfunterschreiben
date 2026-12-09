@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,8 +44,53 @@ type uebergabeDatei struct {
 	Zeit     int64          `json:"zeit"`
 	Von      string         `json:"von"`
 	Werte    map[string]any `json:"werte"`
+	// Fotos vom Handy (Typenschild, Messgerät …), nur für die Anzeige – liegen als <id>.foto<nr>.<art>.jpg daneben
+	Fotos []uebergabeFoto `json:"fotos,omitempty"`
 	// nur für die Anzeige: Entwurf wurde schon übernommen (liegt noch als Sicherung im Ordner „uebernommen“)
 	Uebernommen bool `json:"uebernommen,omitempty"`
+}
+
+type uebergabeFoto struct {
+	Nr  int    `json:"nr"`
+	Art string `json:"art"` // typenschild | messung | sonst
+}
+
+var uebergabeFotoRe = regexp.MustCompile(`^([a-f0-9]{16})\.foto(\d{1,2})\.(typenschild|messung|sonst)\.jpg$`)
+
+// Fotos eines Entwurfs aus den angegebenen Ordnern (Duplikate je Nummer nur einmal)
+func uebergabeFotos(id string, ordner ...string) []uebergabeFoto {
+	var l []uebergabeFoto
+	seen := map[int]bool{}
+	for _, o := range ordner {
+		dateien, _ := filepath.Glob(filepath.Join(o, id+".foto*.jpg"))
+		for _, f := range dateien {
+			m := uebergabeFotoRe.FindStringSubmatch(filepath.Base(f))
+			if m == nil {
+				continue
+			}
+			n, _ := strconv.Atoi(m[2])
+			if !seen[n] {
+				seen[n] = true
+				l = append(l, uebergabeFoto{Nr: n, Art: m[3]})
+			}
+		}
+	}
+	sort.Slice(l, func(i, j int) bool { return l[i].Nr < l[j].Nr })
+	return l
+}
+
+func uebergabeFotoDatei(id string, nr int, ordner ...string) string {
+	for _, f := range uebergabeFotos(id, ordner...) {
+		if f.Nr == nr {
+			for _, o := range ordner {
+				g, _ := filepath.Glob(filepath.Join(o, id+".foto"+strconv.Itoa(nr)+".*.jpg"))
+				if len(g) > 0 {
+					return g[0]
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func uebergabeLesen(p string) (uebergabeDatei, bool) {
@@ -71,6 +117,11 @@ func (a *app) handleFormularUebergabe(w http.ResponseWriter, r *http.Request) {
 		_ = os.MkdirAll(ziel, 0o755)
 		quelle := filepath.Join(ordner, req.ID+".json")
 		_ = os.Remove(filepath.Join(ziel, req.ID+".json"))
+		if fs, _ := filepath.Glob(filepath.Join(ordner, req.ID+".foto*.jpg")); len(fs) > 0 {
+			for _, f := range fs {
+				_ = os.Rename(f, filepath.Join(ziel, filepath.Base(f)))
+			}
+		}
 		json.NewEncoder(w).Encode(map[string]any{"ok": os.Rename(quelle, filepath.Join(ziel, req.ID+".json")) == nil})
 		return
 	}
@@ -83,6 +134,7 @@ func (a *app) handleFormularUebergabe(w http.ResponseWriter, r *http.Request) {
 	dateien, _ := filepath.Glob(filepath.Join(ordner, "*.json"))
 	for _, f := range dateien {
 		if u, ok := uebergabeLesen(f); ok {
+			u.Fotos = uebergabeFotos(u.ID, ordner, filepath.Join(ordner, "uebernommen"))
 			liste = append(liste, u)
 		}
 	}
@@ -100,6 +152,7 @@ func (a *app) handleFormularUebergabe(w http.ResponseWriter, r *http.Request) {
 			}
 			if !offen {
 				u.Uebernommen = true
+				u.Fotos = uebergabeFotos(u.ID, filepath.Join(ordner, "uebernommen"))
 				alt = append(alt, u)
 			}
 		}
@@ -108,6 +161,11 @@ func (a *app) handleFormularUebergabe(w http.ResponseWriter, r *http.Request) {
 	if len(alt) > 8 {
 		for _, u := range alt[8:] {
 			_ = os.Remove(filepath.Join(ordner, "uebernommen", u.ID+".json"))
+			if fs, _ := filepath.Glob(filepath.Join(ordner, "uebernommen", u.ID+".foto*.jpg")); len(fs) > 0 {
+				for _, f := range fs {
+					_ = os.Remove(f)
+				}
+			}
 		}
 		alt = alt[:8]
 	}
@@ -116,6 +174,25 @@ func (a *app) handleFormularUebergabe(w http.ResponseWriter, r *http.Request) {
 		liste = []uebergabeDatei{}
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "liste": liste, "handyFehler": handyFehler})
+}
+
+// GET ?id=…&nr=…: ein Foto eines Entwurfs (JPEG)
+func (a *app) handleFormularUebergabeFoto(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	nr, err := strconv.Atoi(r.URL.Query().Get("nr"))
+	if !uebergabeIDRe.MatchString(id) || err != nil || nr < 0 || nr > 99 {
+		http.NotFound(w, r)
+		return
+	}
+	ordner := uebergabeOrdner()
+	f := uebergabeFotoDatei(id, nr, ordner, filepath.Join(ordner, "uebernommen"))
+	if f == "" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeFile(w, r, f)
 }
 
 // ---------- Handy: Koppelung und Abholen ----------
@@ -217,6 +294,18 @@ func handyAbholen() error {
 			continue
 		}
 		klar, err := entwurfEntschluesseln(k.Key, c[2])
+		var kopf struct {
+			Format string `json:"format"`
+		}
+		if err == nil && json.Unmarshal(klar, &kopf) == nil && kopf.Format == "LPF1" {
+			// Foto-Teilstück: erst lokal sichern, dann gilt es als abgeholt; fertige Fotos werden unten zusammengesetzt
+			if fotoTeilAblegen(ordner, klar) {
+				erledigt = append(erledigt, c[0])
+			} else {
+				fehler++
+			}
+			continue
+		}
 		var u uebergabeDatei
 		if err != nil || json.Unmarshal(klar, &u) != nil || u.Format != "LPE1" || u.Formular != "pruefung" || u.ID != c[0] {
 			fehler++ // bleibt auf dem Server liegen
@@ -235,6 +324,7 @@ func handyAbholen() error {
 		}
 		erledigt = append(erledigt, u.ID)
 	}
+	fotosZusammensetzen(ordner)
 	if len(erledigt) > 0 {
 		_, _ = serverText(map[string]any{"key": ReportKey, "event": "p_erledigt", "pid": k.PID, "ids": erledigt}, 20*time.Second)
 	}
@@ -242,4 +332,96 @@ func handyAbholen() error {
 		return errors.New("Ein Handy-Entwurf war nicht lesbar (Handy neu koppeln?).")
 	}
 	return nil
+}
+
+// ---------- Fotos: Teilstücke (Format „LPF1“) ----------
+// Ein Foto (JPEG, Base64) ist zu groß für einen Postfach-Eintrag und kommt in Teilstücken:
+// {"format":"LPF1","e":<Entwurf>,"nr":0-29,"art":"typenschild|messung|sonst","teil":0..,"von":n,"d":<Base64-Teil>}
+type fotoTeil struct {
+	Format string `json:"format"`
+	E      string `json:"e"`
+	Nr     int    `json:"nr"`
+	Art    string `json:"art"`
+	Teil   int    `json:"teil"`
+	Von    int    `json:"von"`
+	D      string `json:"d"`
+}
+
+var fotoBase64Re = regexp.MustCompile(`^[A-Za-z0-9+/=]*$`)
+
+func fotoTeilAblegen(ordner string, klar []byte) bool {
+	var t fotoTeil
+	if json.Unmarshal(klar, &t) != nil || t.Format != "LPF1" || !uebergabeIDRe.MatchString(t.E) || t.Nr < 0 || t.Nr > 29 ||
+		(t.Art != "typenschild" && t.Art != "messung" && t.Art != "sonst") || t.Von < 1 || t.Von > 60 || t.Teil < 0 || t.Teil >= t.Von ||
+		t.D == "" || len(t.D) > 40000 || !fotoBase64Re.MatchString(t.D) {
+		return false
+	}
+	// war dieses Foto schon fertig? Dann nichts neu anlegen (Handy hat es doppelt gesendet)
+	if fs, _ := filepath.Glob(filepath.Join(ordner, t.E+".foto"+strconv.Itoa(t.Nr)+".*.jpg")); len(fs) > 0 {
+		return true
+	}
+	if fs, _ := filepath.Glob(filepath.Join(ordner, "uebernommen", t.E+".foto"+strconv.Itoa(t.Nr)+".*.jpg")); len(fs) > 0 {
+		return true
+	}
+	_ = os.MkdirAll(ordner, 0o755)
+	name := filepath.Join(ordner, t.E+".teil"+strconv.Itoa(t.Nr)+"."+strconv.Itoa(t.Teil)+".lpf")
+	tmp := name + ".tmp"
+	if os.WriteFile(tmp, klar, 0o644) != nil {
+		return false
+	}
+	return os.Rename(tmp, name) == nil
+}
+
+// Sind alle Teile eines Fotos da, wird daraus <id>.foto<nr>.<art>.jpg; die Teilstücke werden danach gelöscht.
+// Alte, nie vollständig gewordene Teilstücke (über 30 Tage) werden aufgeräumt.
+func fotosZusammensetzen(ordner string) {
+	dateien, _ := filepath.Glob(filepath.Join(ordner, "*.teil*.lpf"))
+	gruppen := map[string][]fotoTeil{}
+	pfade := map[string][]string{}
+	for _, f := range dateien {
+		b, err := os.ReadFile(f)
+		var t fotoTeil
+		if err != nil || json.Unmarshal(b, &t) != nil || t.Format != "LPF1" {
+			continue
+		}
+		if st, err := os.Stat(f); err == nil && time.Since(st.ModTime()) > 30*24*time.Hour {
+			_ = os.Remove(f)
+			continue
+		}
+		k := t.E + "|" + strconv.Itoa(t.Nr)
+		gruppen[k] = append(gruppen[k], t)
+		pfade[k] = append(pfade[k], f)
+	}
+	for k, teile := range gruppen {
+		von := teile[0].Von
+		have := map[int]string{}
+		for _, t := range teile {
+			if t.Von == von {
+				have[t.Teil] = t.D
+			}
+		}
+		if len(have) != von {
+			continue
+		}
+		var sb strings.Builder
+		for i := 0; i < von; i++ {
+			sb.WriteString(have[i])
+		}
+		jpg, err := base64.StdEncoding.DecodeString(sb.String())
+		if err != nil || len(jpg) < 4 || jpg[0] != 0xFF || jpg[1] != 0xD8 {
+			for _, p := range pfade[k] {
+				_ = os.Remove(p) // kaputt: verwerfen, das Handy sendet bei Bedarf neu
+			}
+			continue
+		}
+		t := teile[0]
+		ziel := filepath.Join(ordner, t.E+".foto"+strconv.Itoa(t.Nr)+"."+t.Art+".jpg")
+		tmp := ziel + ".tmp"
+		if os.WriteFile(tmp, jpg, 0o644) != nil || os.Rename(tmp, ziel) != nil {
+			continue
+		}
+		for _, p := range pfade[k] {
+			_ = os.Remove(p)
+		}
+	}
 }
