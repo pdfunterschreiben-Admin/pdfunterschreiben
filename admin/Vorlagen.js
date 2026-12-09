@@ -329,7 +329,13 @@ function entwurfOcr(d, ev, pid) {
   const pr = PropertiesService.getScriptProperties();
   if (ev === 'p_anmelden') { if (d.key !== KEY) throw new Error('Nicht erlaubt.'); entwurfAnmelden(pid); return '1'; }
   if (ev === 'p_abmelden') { if (d.key !== KEY) throw new Error('Nicht erlaubt.'); pr.deleteProperty('pr_' + pid); return '1'; }
-  if (!pr.getProperty('pr_' + pid)) throw new Error('Handy nicht gekoppelt.');
+  if (!pr.getProperty('pr_' + pid)) {
+    // Handy ohne Service-Mappe (eigenständige App): Schlüssel der App und eine gemeinsame Obergrenze
+    if (String(d.app || '') !== 'ladegeraete-pruefung-v1') throw new Error('Handy nicht gekoppelt.');
+    const c0 = CacheService.getScriptCache(), n0 = Number(c0.get('pocr_alle') || 0);
+    if (n0 >= 150) throw new Error('Zu viele Fotos ohne Kopplung. Bitte später nochmal oder mit der Service-Mappe koppeln.');
+    c0.put('pocr_alle', String(n0 + 1), 21600);
+  }
   const b64 = String(d.b64 || '').replace(/\s/g, '');
   if (b64.length < 100 || b64.length > 4000000) throw new Error('Kein gültiges Foto.');
   const cache = CacheService.getScriptCache(), tag = 'pocr_' + pid, n = Number(cache.get(tag) || 0);
