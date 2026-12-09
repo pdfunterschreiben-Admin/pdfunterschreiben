@@ -753,6 +753,7 @@ body{padding-bottom:172px}
     <div class="dlg-foot row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap">
       <span id="formStatus" class="form-status" hidden></span>
       <button type="button" class="ghost" id="formTdoc" title="Lesezeichen „T-Doc → Excel“ im Browser einrichten">T-Doc-Lesezeichen einrichten</button>
+      <button type="button" class="ghost" id="formEntwurf" hidden title="Entwurf holen, den du mit dem Programm Ladegeräte-Prüfung am Ladegerät vorbereitet hast">Aus Ladegeräte-Prüfung holen</button>
       <button type="button" class="ghost" id="formNeu">Neues Formular</button>
       <label class="row" style="gap:4px"><input type="checkbox" id="formAlsXlsx"> Excel</label>
       <label class="row" style="gap:4px"><input type="checkbox" id="formAlsPdf" checked> PDF</label>
@@ -3325,6 +3326,7 @@ function formStart(f){
 function formRender(){
   const f = formState.akt[0] === "#" ? FORMULARE[0] : formDef(), w = formState.akt[0] === "#" ? {} : formWerte();
   $("#formListe").innerHTML = "";
+  $("#formEntwurf").hidden = formState.akt !== "pruefung";
   for(const g of FORMULARE.filter(g => !g.quelle || (formState.register || []).some(r => r.name === g.quelle))){
     const b = document.createElement("button"); b.type = "button"; b.textContent = g.titel;
     b.setAttribute("aria-current", g.id === formState.akt ? "true" : "false");
@@ -5200,6 +5202,31 @@ function formNeu(behalten){
   formState.daten[formState.akt] = neu; formMerken(); formRender();
   formMeldung(behalten ? "Neues Formular – die Kundendaten sind stehen geblieben." : "Neues Formular – alles geleert.", 5000);
 }
+/* Entwurf aus dem Programm „Ladegeräte-Prüfung“ übernehmen (Prüfung elektr. Geräte) */
+async function entwurfUebernehmen(u){
+  const f = FORMULARE.find(x => x.id === "pruefung"), neu = formStart(f);
+  for(const [k, v] of Object.entries(u.werte || {})){
+    if(k[0] === "#") neu[k] = !!v;
+    else if(/^[A-Z]{1,3}[0-9]{1,4}$/.test(k)) neu[k] = String(v);
+  }
+  neu._datumTag = HEUTE();   // das Datum aus dem Entwurf bleibt stehen
+  formState.daten.pruefung = neu; formState.akt = "pruefung";
+  formMerken(); formRender();
+  try{ await fetch("/api/formular/uebergabe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: u.id})}); }catch(e){}
+  formMeldung("Entwurf übernommen: " + (u.titel || "Prüfprotokoll") + (u.von ? " (von " + u.von + ")" : "") + ". Jetzt Auftrag, Unterschrift usw. ergänzen.", 9000);
+}
+$("#formEntwurf").onclick = async () => {
+  let liste = [];
+  try{ liste = (await (await fetch("/api/formular/uebergabe", {cache: "no-store"})).json()).liste || []; }catch(e){}
+  if(!liste.length){ formMeldung("Kein Entwurf bereit. Im Programm Ladegeräte-Prüfung auf „An Service-Mappe übergeben“ klicken.", 8000); return; }
+  if(liste.length === 1){ entwurfUebernehmen(liste[0]); return; }
+  const e = $("#formStatus"); clearTimeout(formMeldT); e.hidden = false; e.textContent = "Welcher Entwurf? ";
+  for(const u of liste.slice(0, 8)){
+    const b = document.createElement("button"); b.type = "button"; b.style.marginLeft = "6px"; b.textContent = u.titel || "Prüfprotokoll";
+    b.onclick = () => { e.hidden = true; entwurfUebernehmen(u); }; e.appendChild(b);
+  }
+  const z = document.createElement("button"); z.type = "button"; z.className = "ghost"; z.style.marginLeft = "6px"; z.textContent = "Abbrechen"; z.onclick = () => { e.hidden = true; }; e.appendChild(z);
+};
 $("#formNeu").onclick = () => {
   if(formState.akt[0] === "#") return;
   const e = $("#formStatus"); clearTimeout(formMeldT); e.hidden = false; e.textContent = "Neues Formular: ";
