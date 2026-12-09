@@ -945,8 +945,10 @@ body{padding-bottom:172px}
 <script src="/lib/pdf-lib.min.js" async></script>
 <dialog id="lpKoppelDlg" style="max-width:420px;border:1px solid #d6d6d2;border-radius:12px;padding:18px">
   <h3 style="margin-top:0">📱 Handy für die Ladegeräte-Prüfung koppeln</h3>
-  <p>Mit der Handy-Kamera scannen. Es öffnet sich die Seite „Ladegeräte-Prüfung“ – dort ggf. „Zum Startbildschirm hinzufügen“ wählen, dann läuft sie wie eine App und auch ohne Netz.</p>
+  <p>Mit der Handy-Kamera scannen. Ist die Android-App „Ladegeräte-Prüfung“ installiert, öffnet sich der QR-Code in der App, sonst die Seite im Browser (dort ggf. „Zum Startbildschirm hinzufügen“).</p>
   <img id="lpKoppelQr" alt="QR-Code" style="width:260px;height:260px;display:block;margin:0 auto 10px">
+  <div class="row" style="gap:6px;margin-bottom:8px"><input id="lpKoppelLink" readonly style="flex:1;min-width:0;font-size:12px" aria-label="Kopplungs-Link"><button type="button" class="ghost" id="lpKoppelKopie">Link kopieren</button></div>
+  <p class="hint" style="font-size:13px">Klappt der Scan nicht: Link kopieren, aufs Handy schicken und in der App unter „Kopplungs-Link einfügen“ eintragen.</p>
   <p class="hint" style="font-size:13px">Die Prüfungen werden auf dem Handy verschlüsselt. Der Schlüssel steckt nur im QR-Code und in diesem Programm – nicht auf dem Server. Wer den QR-Code hat, kann Entwürfe an dich schicken: nicht weitergeben.</p>
   <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="ghost" id="lpKoppelNeu">Neu koppeln (altes Handy abkoppeln)</button><button type="button" class="primary" id="lpKoppelZu">Schließen</button></div>
 </dialog>
@@ -5244,11 +5246,12 @@ async function entwurfUebernehmen(u){
 async function lpKoppelZeigen(neu){
   let r = {}; try{ r = await (await fetch("/api/formular/handykoppeln", neu ? {method: "POST", body: JSON.stringify({neu: true})} : {cache: "no-store"})).json(); }catch(e){}
   if(!r.ok){ formMeldung(r.error || "Koppelung nicht möglich.", 8000); return; }
-  $("#lpKoppelQr").src = r.qr; if(!$("#lpKoppelDlg").open) $("#lpKoppelDlg").showModal();
+  $("#lpKoppelQr").src = r.qr; $("#lpKoppelLink").value = r.url || ""; if(!$("#lpKoppelDlg").open) $("#lpKoppelDlg").showModal();
 }
 $("#formHandyKoppeln").onclick = () => lpKoppelZeigen(false);
 $("#lpKoppelNeu").onclick = () => { if(confirm("Neu koppeln? Das bisherige Handy kann danach nichts mehr senden, bis es den neuen QR-Code gescannt hat.")) lpKoppelZeigen(true); };
 $("#lpKoppelZu").onclick = () => $("#lpKoppelDlg").close();
+$("#lpKoppelKopie").onclick = async () => { const i = $("#lpKoppelLink"); try{ await navigator.clipboard.writeText(i.value); }catch(e){ i.select(); document.execCommand("copy"); } formMeldung("Link kopiert.", 3000); };
 $("#formEntwurf").onclick = async () => {
   let liste = [], hf = "";
   formMeldung("Suche Entwürfe …", 6000);
