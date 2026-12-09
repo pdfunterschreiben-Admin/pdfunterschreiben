@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> auswahl;
     private Uri fotoUri;
+    private Updater updater;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -56,6 +57,8 @@ public class MainActivity extends Activity {
             }
         });
         if (state != null) web.restoreState(state); else laden(getIntent());
+        updater = new Updater(this);
+        updater.pruefen(false);
     }
 
     private void laden(Intent in) {
@@ -66,6 +69,12 @@ public class MainActivity extends Activity {
             url = "https://" + HOST + "/pruefung/" + (f != null ? "#" + f : "");
         }
         web.loadUrl(url);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (updater != null) updater.weiter();
     }
 
     @Override

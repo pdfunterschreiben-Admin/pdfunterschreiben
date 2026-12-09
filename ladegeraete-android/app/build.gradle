@@ -12,6 +12,7 @@ android {
         targetSdk 34
         versionCode Integer.parseInt(env('APP_VERSION_CODE', '1'))
         versionName env('APP_VERSION', '0.0.0')
+        buildConfigField 'String', 'REPO', "\"${env('APP_REPO', '')}\""
     }
     signingConfigs {
         release {
@@ -28,6 +29,7 @@ android {
             signingConfig signingConfigs.release
         }
     }
+    buildFeatures { buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
