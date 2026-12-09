@@ -235,11 +235,27 @@ func (a *app) handleFormularHandyKoppeln(w http.ResponseWriter, r *http.Request)
 	if r.Method == http.MethodPost {
 		_ = json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&req)
 	}
+	alt := ""
+	if req.Neu {
+		if k0, _, err := handyKoppelungLesen(false); err == nil {
+			alt = k0.PID
+		}
+	}
 	k, _, err := handyKoppelungLesen(req.Neu)
 	if err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "Koppelung nicht möglich: " + err.Error()})
 		return
 	}
+	// Server: dieses Handy darf Fotos lesen lassen (Texterkennung); das alte Handy verliert das Recht
+	go func(neu, alt string) {
+		if ReportURL == "" {
+			return
+		}
+		if alt != "" && alt != neu {
+			_, _ = serverText(map[string]any{"key": ReportKey, "event": "p_abmelden", "pid": alt}, 30*time.Second)
+		}
+		_, _ = serverText(map[string]any{"key": ReportKey, "event": "p_anmelden", "pid": neu}, 30*time.Second)
+	}(k.PID, alt)
 	u := handyPruefungURL + "#p=" + k.PID + "&k=" + k.Key
 	png, err := qrcode.Encode(u, qrcode.Medium, 360)
 	if err != nil {

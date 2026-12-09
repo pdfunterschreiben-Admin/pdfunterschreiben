@@ -282,6 +282,8 @@ function entwurfAnfrage(d) {
   const ev = String(d.event || ''), pid = String(d.pid || '');
   if (!/^[a-f0-9]{32}$/.test(pid)) throw new Error('Ungültiges Postfach.');
   if ((ev === 'p_holen' || ev === 'p_erledigt') && d.key !== KEY) throw new Error('Nicht erlaubt.');
+  if (ev === 'p_anmelden' || ev === 'p_abmelden' || ev === 'p_ocr') return entwurfOcr(d, ev, pid);
+  if (ev === 'p_holen' || ev === 'p_erledigt') entwurfAnmelden(pid);   // wer abholt, ist gekoppelt: das Handy darf Fotos lesen lassen
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -315,6 +317,26 @@ function entwurfAnfrage(d) {
     }
     throw new Error('Unbekannte Anfrage.');
   } finally { lock.releaseLock(); }
+}
+
+// Texterkennung für das Handy (Ladegeräte-Prüfung): nur für Postfächer, die die Service-Mappe (mit KEY) angemeldet hat.
+// Antwort wie beim Typenschild der Service-Mappe: „KEY=Wert“-Zeilen und nach „#ROH“ der erkannte Text.
+function entwurfAnmelden(pid) {
+  const pr = PropertiesService.getScriptProperties();
+  if (!pr.getProperty('pr_' + pid)) pr.setProperty('pr_' + pid, String(Date.now()));
+}
+function entwurfOcr(d, ev, pid) {
+  const pr = PropertiesService.getScriptProperties();
+  if (ev === 'p_anmelden') { if (d.key !== KEY) throw new Error('Nicht erlaubt.'); entwurfAnmelden(pid); return '1'; }
+  if (ev === 'p_abmelden') { if (d.key !== KEY) throw new Error('Nicht erlaubt.'); pr.deleteProperty('pr_' + pid); return '1'; }
+  if (!pr.getProperty('pr_' + pid)) throw new Error('Handy nicht gekoppelt.');
+  const b64 = String(d.b64 || '').replace(/\s/g, '');
+  if (b64.length < 100 || b64.length > 4000000) throw new Error('Kein gültiges Foto.');
+  const cache = CacheService.getScriptCache(), tag = 'pocr_' + pid, n = Number(cache.get(tag) || 0);
+  if (n >= 120) throw new Error('Zu viele Fotos in kurzer Zeit. Bitte später nochmal.');
+  cache.put(tag, String(n + 1), 21600);
+  const mime = /^image\/(jpeg|png|webp)$/.test(String(d.mime || '')) ? d.mime : 'image/jpeg';
+  return typenschildAuswerten(googleOcr(b64, mime));
 }
 
 if (typeof module !== 'undefined') module.exports = { vNorm: vNorm, entwurfAnfrage: typeof entwurfAnfrage === 'function' ? entwurfAnfrage : null };

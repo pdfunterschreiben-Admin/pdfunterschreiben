@@ -54,7 +54,7 @@ function doPost(e) {
     return ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.TEXT);
   }
   // Ladegeräte-Prüfung (Handy): Postfach für Entwürfe (Vorlagen.js)
-  if (d && /^p_(hoch|stand|holen|erledigt)$/.test(String(d.event || ''))) {
+  if (d && /^p_(hoch|stand|holen|erledigt|anmelden|abmelden|ocr)$/.test(String(d.event || ''))) {
     let t;
     try { t = 'OK\n' + entwurfAnfrage(d); } catch (x) { t = 'FEHLER\n' + x.message; }
     return ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.TEXT);
