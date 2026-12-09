@@ -5204,6 +5204,8 @@ function formNeu(behalten){
 }
 /* Entwurf aus dem Programm „Ladegeräte-Prüfung“ übernehmen (Prüfung elektr. Geräte) */
 async function entwurfUebernehmen(u){
+  const alt = formState.daten.pruefung;
+  if(alt && (alt.A5 || alt.L12 || alt.T11) && !confirm("Das Formular „Prüfung elektr. Geräte“ ist gerade ausgefüllt und wird durch den Entwurf „" + (u.titel || "Prüfprotokoll") + "“ ersetzt.\n\nHast du den vorherigen Bericht schon gespeichert (💾 / PDF)? Dann auf OK klicken.")) return;
   const f = FORMULARE.find(x => x.id === "pruefung"), neu = formStart(f);
   for(const [k, v] of Object.entries(u.werte || {})){
     if(k[0] === "#") neu[k] = !!v;
