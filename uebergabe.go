@@ -33,6 +33,8 @@ type uebergabeDatei struct {
 	Zeit     int64          `json:"zeit"`
 	Von      string         `json:"von"`
 	Werte    map[string]any `json:"werte"`
+	// nur für die Anzeige: Entwurf wurde schon übernommen (liegt noch als Sicherung im Ordner „uebernommen“)
+	Uebernommen bool `json:"uebernommen,omitempty"`
 }
 
 func uebergabeLesen(p string) (uebergabeDatei, bool) {
@@ -70,6 +72,23 @@ func (a *app) handleFormularUebergabe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sort.Slice(liste, func(i, j int) bool { return liste[i].Zeit > liste[j].Zeit })
+	// Sicherung: schon übernommene Entwürfe (die letzten 8) bleiben abrufbar, falls bei der Übernahme etwas schiefging
+	var alt []uebergabeDatei
+	dateien, _ = filepath.Glob(filepath.Join(ordner, "uebernommen", "*.json"))
+	for _, f := range dateien {
+		if u, ok := uebergabeLesen(f); ok {
+			u.Uebernommen = true
+			alt = append(alt, u)
+		}
+	}
+	sort.Slice(alt, func(i, j int) bool { return alt[i].Zeit > alt[j].Zeit })
+	if len(alt) > 8 {
+		for _, u := range alt[8:] {
+			_ = os.Remove(filepath.Join(ordner, "uebernommen", u.ID+".json"))
+		}
+		alt = alt[:8]
+	}
+	liste = append(liste, alt...)
 	if liste == nil {
 		liste = []uebergabeDatei{}
 	}

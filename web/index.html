@@ -5212,14 +5212,14 @@ async function entwurfUebernehmen(u){
   neu._datumTag = HEUTE();   // das Datum aus dem Entwurf bleibt stehen
   formState.daten.pruefung = neu; formState.akt = "pruefung";
   formMerken(); formRender();
-  try{ await fetch("/api/formular/uebergabe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: u.id})}); }catch(e){}
+  if(!u.uebernommen){ try{ await fetch("/api/formular/uebergabe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: u.id})}); }catch(e){} }
   formMeldung("Entwurf übernommen: " + (u.titel || "Prüfprotokoll") + (u.von ? " (von " + u.von + ")" : "") + ". Jetzt Auftrag, Unterschrift usw. ergänzen.", 9000);
 }
 $("#formEntwurf").onclick = async () => {
   let liste = [];
   try{ liste = (await (await fetch("/api/formular/uebergabe", {cache: "no-store"})).json()).liste || []; }catch(e){}
   if(!liste.length){ formMeldung("Kein Entwurf bereit. Im Programm Ladegeräte-Prüfung auf „An Service-Mappe übergeben“ klicken.", 8000); return; }
-  if(liste.length === 1){ entwurfUebernehmen(liste[0]); return; }
+  if(liste.length === 1 && !liste[0].uebernommen){ entwurfUebernehmen(liste[0]); return; }
   const e = $("#formStatus"); clearTimeout(formMeldT); e.hidden = false; e.textContent = "Welcher Entwurf? ";
   for(const u of liste.slice(0, 8)){
     const b = document.createElement("button"); b.type = "button"; b.style.marginLeft = "6px"; b.textContent = u.titel || "Prüfprotokoll";
