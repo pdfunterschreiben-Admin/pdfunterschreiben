@@ -53,6 +53,12 @@ function doPost(e) {
     try { t = 'OK\n' + registerAnfrage(d); } catch (x) { t = 'FEHLER\n' + x.message; }
     return ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.TEXT);
   }
+  // Ladegeräte-Prüfung (Handy): Postfach für Entwürfe (Vorlagen.js)
+  if (d && /^p_(hoch|stand|holen|erledigt)$/.test(String(d.event || ''))) {
+    let t;
+    try { t = 'OK\n' + entwurfAnfrage(d); } catch (x) { t = 'FEHLER\n' + x.message; }
+    return ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.TEXT);
+  }
   // Handy-Seite (GitHub Pages, ohne Google-Anmeldung): nur mit gültigem QR-Code-Token
   if (d && /^h_(check|foto|ts|vk|vorschau|vorschaubild|sig)$/.test(String(d.event || ''))) {
     let t;

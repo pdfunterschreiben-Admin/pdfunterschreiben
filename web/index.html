@@ -754,6 +754,7 @@ body{padding-bottom:172px}
       <span id="formStatus" class="form-status" hidden></span>
       <button type="button" class="ghost" id="formTdoc" title="Lesezeichen „T-Doc → Excel“ im Browser einrichten">T-Doc-Lesezeichen einrichten</button>
       <button type="button" class="ghost" id="formEntwurf" hidden title="Entwurf holen, den du mit dem Programm Ladegeräte-Prüfung am Ladegerät vorbereitet hast">Aus Ladegeräte-Prüfung holen</button>
+      <button type="button" class="ghost" id="formHandyKoppeln" hidden title="Handy für die Ladegeräte-Prüfung koppeln (QR-Code scannen)">📱 Handy koppeln</button>
       <button type="button" class="ghost" id="formNeu">Neues Formular</button>
       <label class="row" style="gap:4px"><input type="checkbox" id="formAlsXlsx"> Excel</label>
       <label class="row" style="gap:4px"><input type="checkbox" id="formAlsPdf" checked> PDF</label>
@@ -942,6 +943,13 @@ body{padding-bottom:172px}
 
 <script src="/lib/pdf.js"></script>
 <script src="/lib/pdf-lib.min.js" async></script>
+<dialog id="lpKoppelDlg" style="max-width:420px;border:1px solid #d6d6d2;border-radius:12px;padding:18px">
+  <h3 style="margin-top:0">📱 Handy für die Ladegeräte-Prüfung koppeln</h3>
+  <p>Mit der Handy-Kamera scannen. Es öffnet sich die Seite „Ladegeräte-Prüfung“ – dort ggf. „Zum Startbildschirm hinzufügen“ wählen, dann läuft sie wie eine App und auch ohne Netz.</p>
+  <img id="lpKoppelQr" alt="QR-Code" style="width:260px;height:260px;display:block;margin:0 auto 10px">
+  <p class="hint" style="font-size:13px">Die Prüfungen werden auf dem Handy verschlüsselt. Der Schlüssel steckt nur im QR-Code und in diesem Programm – nicht auf dem Server. Wer den QR-Code hat, kann Entwürfe an dich schicken: nicht weitergeben.</p>
+  <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="ghost" id="lpKoppelNeu">Neu koppeln (altes Handy abkoppeln)</button><button type="button" class="primary" id="lpKoppelZu">Schließen</button></div>
+</dialog>
 <script>
 (() => {
 const $ = s => document.querySelector(s);
@@ -3326,7 +3334,7 @@ function formStart(f){
 function formRender(){
   const f = formState.akt[0] === "#" ? FORMULARE[0] : formDef(), w = formState.akt[0] === "#" ? {} : formWerte();
   $("#formListe").innerHTML = "";
-  $("#formEntwurf").hidden = formState.akt !== "pruefung";
+  $("#formEntwurf").hidden = formState.akt !== "pruefung"; $("#formHandyKoppeln").hidden = formState.akt !== "pruefung";
   for(const g of FORMULARE.filter(g => !g.quelle || (formState.register || []).some(r => r.name === g.quelle))){
     const b = document.createElement("button"); b.type = "button"; b.textContent = g.titel;
     b.setAttribute("aria-current", g.id === formState.akt ? "true" : "false");
@@ -5217,10 +5225,20 @@ async function entwurfUebernehmen(u){
   if(!u.uebernommen){ try{ await fetch("/api/formular/uebergabe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: u.id})}); }catch(e){} }
   formMeldung("Entwurf übernommen: " + (u.titel || "Prüfprotokoll") + (u.von ? " (von " + u.von + ")" : "") + ". Jetzt Auftrag, Unterschrift usw. ergänzen.", 9000);
 }
+async function lpKoppelZeigen(neu){
+  let r = {}; try{ r = await (await fetch("/api/formular/handykoppeln", neu ? {method: "POST", body: JSON.stringify({neu: true})} : {cache: "no-store"})).json(); }catch(e){}
+  if(!r.ok){ formMeldung(r.error || "Koppelung nicht möglich.", 8000); return; }
+  $("#lpKoppelQr").src = r.qr; if(!$("#lpKoppelDlg").open) $("#lpKoppelDlg").showModal();
+}
+$("#formHandyKoppeln").onclick = () => lpKoppelZeigen(false);
+$("#lpKoppelNeu").onclick = () => { if(confirm("Neu koppeln? Das bisherige Handy kann danach nichts mehr senden, bis es den neuen QR-Code gescannt hat.")) lpKoppelZeigen(true); };
+$("#lpKoppelZu").onclick = () => $("#lpKoppelDlg").close();
 $("#formEntwurf").onclick = async () => {
-  let liste = [];
-  try{ liste = (await (await fetch("/api/formular/uebergabe", {cache: "no-store"})).json()).liste || []; }catch(e){}
-  if(!liste.length){ formMeldung("Kein Entwurf bereit. Im Programm Ladegeräte-Prüfung auf „An Service-Mappe übergeben“ klicken.", 8000); return; }
+  let liste = [], hf = "";
+  formMeldung("Suche Entwürfe …", 6000);
+  try{ const x = await (await fetch("/api/formular/uebergabe", {cache: "no-store"})).json(); liste = x.liste || []; hf = x.handyFehler || ""; }catch(e){}
+  if(hf) formMeldung(hf, 9000);
+  if(!liste.length){ if(!hf) formMeldung("Kein Entwurf bereit. Am Handy oder im Programm Ladegeräte-Prüfung auf „Senden“ bzw. „An Service-Mappe übergeben“ tippen (Handy ggf. erst mit „📱 Handy koppeln“ koppeln).", 9000); return; }
   if(liste.length === 1 && !liste[0].uebernommen){ entwurfUebernehmen(liste[0]); return; }
   const e = $("#formStatus"); clearTimeout(formMeldT); e.hidden = false; e.textContent = "Welcher Entwurf? ";
   for(const u of liste.slice(0, 8)){

@@ -272,4 +272,49 @@ var TS_SEITE = '<style>body{font:16px system-ui,sans-serif;margin:0;padding:20px
   '.catch(function(e){st.className="err";st.textContent="Fehler: "+e;});}' +
   'document.getElementById("k").onchange=function(e){senden(e.target.files[0]);};document.getElementById("g").onchange=function(e){senden(e.target.files[0]);};</script>';
 
-if (typeof module !== 'undefined') module.exports = { vNorm: vNorm };
+// ---------------- Ladegeräte-Prüfung (Handy): Postfach für Entwürfe ----------------
+// Die Handy-Seite (service-mappe.github.io/pruefung) legt fertige Prüfprotokolle hier ab, die Service-Mappe holt sie ab.
+// Der Inhalt ist auf dem Handy Ende-zu-Ende verschlüsselt (Schlüssel nur in Handy und Service-Mappe) – hier liegt nur
+// unlesbarer Text. Das Postfach ist eine zufällige 32-stellige Kennung (Koppelung per QR-Code).
+// p_hoch / p_stand: Handy (ohne Anmeldung, nur mit Postfach-Kennung); p_holen / p_erledigt: Service-Mappe (mit KEY).
+var E_BLATT = 'Ladegeräte-Entwürfe', E_KOPF = ['Postfach', 'ID', 'Stand (ms)', 'Entwurf (verschlüsselt)', 'Zuletzt gespeichert'];
+function entwurfAnfrage(d) {
+  const ev = String(d.event || ''), pid = String(d.pid || '');
+  if (!/^[a-f0-9]{32}$/.test(pid)) throw new Error('Ungültiges Postfach.');
+  if ((ev === 'p_holen' || ev === 'p_erledigt') && d.key !== KEY) throw new Error('Nicht erlaubt.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const s = sheet(SpreadsheetApp.getActiveSpreadsheet(), E_BLATT, E_KOPF), last = s.getLastRow();
+    const rows = last >= 2 ? s.getRange(2, 1, last - 1, 5).getValues() : [];
+    if (ev === 'p_hoch') {
+      const id = String(d.id || ''), blob = String(d.blob || '').replace(/\s/g, '');
+      if (!/^[a-f0-9]{16}$/.test(id) || blob.length < 40 || blob.length > 40000) throw new Error('Ungültiger Entwurf.');
+      let r = -1;
+      for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === pid && String(rows[i][1]) === id) { r = i + 2; break; }
+      if (r < 0) r = last + 1;
+      s.getRange(r, 1, 1, 2).setNumberFormat('@');
+      s.getRange(r, 1, 1, 5).setValues([[pid, id, Number(d.stand) || Date.now(), blob, new Date()]]);
+      // aufräumen: Einträge älter als 60 Tage (höchstens 20 je Aufruf)
+      let weg = 0;
+      for (let i = rows.length - 1; i >= 0 && weg < 20; i--) {
+        const z = rows[i][4];
+        if (z instanceof Date && Date.now() - z.getTime() > 60 * 86400000 && i + 2 !== r) { s.deleteRow(i + 2); weg++; if (i + 2 < r) r--; }
+      }
+      return '1';
+    }
+    const meine = [];
+    for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === pid) meine.push({ zeile: i + 2, id: String(rows[i][1]), stand: rows[i][2], blob: String(rows[i][3]) });
+    if (ev === 'p_stand') return meine.map(function (m) { return m.id; }).join('\n');
+    if (ev === 'p_holen') return meine.map(function (m) { return m.id + '\t' + m.stand + '\t' + m.blob; }).join('\n');
+    if (ev === 'p_erledigt') {
+      const ids = (Array.isArray(d.ids) ? d.ids : []).slice(0, 200).map(String);
+      meine.filter(function (m) { return ids.indexOf(m.id) >= 0; }).sort(function (a, b) { return b.zeile - a.zeile; })
+        .forEach(function (m) { s.deleteRow(m.zeile); });
+      return '1';
+    }
+    throw new Error('Unbekannte Anfrage.');
+  } finally { lock.releaseLock(); }
+}
+
+if (typeof module !== 'undefined') module.exports = { vNorm: vNorm, entwurfAnfrage: typeof entwurfAnfrage === 'function' ? entwurfAnfrage : null };
