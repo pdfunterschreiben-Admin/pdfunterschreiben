@@ -3156,6 +3156,18 @@ const FORMULARE = [
     {titel: "Monteur", felder: [{t: "datum", z: "G1", l: "Datum", d: HEUTE, echt: true}, {t: "text", z: "C3", l: "Servicetechniker", d: TECHNIKER}, {t: "text", z: "C4", l: "Kennzeichen", merken: true}, {t: "text", z: "C5", l: "Adresse", merken: true}, {t: "text", z: "C6", l: "Postleitzahl", merken: true}, {t: "text", z: "C7", l: "Wohnort", merken: true},
       {t: "xeins", l: "Versandart", o: [["F9", "Fach / Bereitstellungsraum"], ["F10", "Nachtversand"]]}]},
     {titel: "Ersatzteile", werkzeug: "tdoc", felder: [{t: "tabelle", l: "Teile", s: [["A", "Stück"], ["B", "Teile-Nr."], ["E", "Bezeichnung / Abmessungen"], ["I", "Lagerort"]], r: [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]}]}]},
+  {id: "uvv", titel: "UVV Bericht manuell", datei: "uvv", abschnitte: [
+    {titel: "Flurförderzeug", felder: [{t: "text", z: "B2", l: "Flurförderzeug"}, {t: "text", z: "B3", l: "Serien-Nr."}]},
+    {titel: "Hubwerk", felder: [{t: "tabelle", l: "Hubwerk", fest: true, b: {'7': 'Gabeln: Dicke am Gabelknick', '8': 'Gabeln: Bleibende Verformung', '9': 'Gabeln: Risse an Knick und Aufhängung', '10': 'Ketten: Länge über mind. 6 Teilungen'}, s: [["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [7, 8, 9, 10]}]},
+    {titel: "Fahrantrieb und Bremsen", felder: [{t: "tabelle", l: "Fahrantrieb und Bremsen", fest: true, b: {'12': 'Auspuffprüfung bei Dieselmotoren', '13': 'Betriebsbremse / Bremsleistung', '14': 'Parkbremse / Bremsleistung', '15': 'Bremse an Deichsel', '16': 'Bremssystem', '17': 'Räder und Reifen'}, s: [["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [12, 13, 14, 15, 16, 17]}]},
+    {titel: "Fahrersitz und Bedienelemente", felder: [{t: "tabelle", l: "Fahrersitz und Bedienelemente", fest: true, b: {'19': 'Fahrerrückhaltesystem', '20': 'Sitzbefestigung', '21': 'Lenksystem', '22': 'Bedienteile und Beschilderung'}, s: [["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [19, 20, 21, 22]}]},
+    {titel: "Elektrische Ausrüstung", felder: [{t: "tabelle", l: "Elektrische Ausrüstung", fest: true, b: {'24': 'Batteriezustand', '25': 'Batteriebefestigung', '26': 'Batteriedaten', '27': 'Sitzschalter oder Abschaltvorrichtung', '28': 'Notausschalter', '29': 'Sicherheitstrennschalter', '30': 'Elektrische Verdrahtung', '31': 'Sicherheitsschalter an Deichsel'}, s: [["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [24, 25, 26, 27, 28, 29, 30, 31]}]},
+    {titel: "Hydrauliksystem", felder: [{t: "tabelle", l: "Hydrauliksystem", fest: true, b: {'33': 'Hubsystemabsenktest', '34': 'Neigesystemschleichtest', '35': 'Leckagen und Beschädigungen'}, s: [["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [33, 34, 35]}]},
+    {titel: "Rahmen, Sicherheitsausrüstung", felder: [{t: "tabelle", l: "Rahmen, Sicherheitsausrüstung", fest: true, b: {'37': 'Befestigungspunkte', '38': 'Rahmen und Sicherheitsausrüstung', '39': 'Anhängerkupplung', '40': 'Bodenöffnungen bei Treibgasstaplern', '41': 'Haubenverriegelung'}, s: [["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [37, 38, 39, 40, 41]}]},
+    {titel: "Versch., Spezialausrüstungen", felder: [{t: "tabelle", l: "Versch., Spezialausrüstungen", fest: true, b: {'43': 'Beschilderung', '44': 'Bedienungsanleitung', '45': 'Anbaugeräte', '46': 'Zusatzausrüstungen'}, s: [["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [43, 44, 45, 46]}]},
+    {titel: "Fahrzeuge mit hebb. Fahrerplatz", felder: [{t: "tabelle", l: "Fahrzeuge mit hebb. Fahrerplatz", fest: true, b: {'48': 'Prüfliste des Herstellers'}, s: [["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [48]}]},
+    {titel: "Weitere Prüfungen", felder: [{t: "tabelle", l: "Weitere Prüfungen", fest: true, s: [["A", "Prüfpunkt"], ["B", "Sichtprüfung"], ["C", "Test / Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [50, 51, 52, 53]}]},
+    {titel: "Abschluss", felder: [{t: "text", z: "B55", l: "Unterschrift Prüfer (Name)", d: TECHNIKER}, {t: "datum", z: "B56", l: "Prüfdatum", d: HEUTE, echt: true}, {t: "text", z: "B57", l: "Durchschrift an"}]}]},
   {id: "werkzeug", titel: "Bestellformular Werkzeug", datei: "werkzeug", abschnitte: [
     {titel: "Besteller", felder: [{t: "text", z: "B1", l: "Name", d: TECHNIKER}, {t: "text", z: "D1", l: "Kennzeichen", merken: true}, {t: "datum", z: "E1", l: "Datum", d: HEUTE, echt: true}]},
     {titel: "Werkzeug", felder: [{t: "tabelle", l: "Werkzeug", s: [["A", "Menge"], ["B", "Bestellnummer"], ["C", "Bezeichnung"], ["D", "Lieferant"], ["E", "Grund der Bestellung"]], r: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}]}]},
@@ -3472,10 +3484,11 @@ function formRender(){
         sek.appendChild(g);
       } else if(x.t === "tabelle"){
         const tab = document.createElement("table"); tab.className = "form-tab" + (x.fest ? " gleich" : "");
-        tab.innerHTML = "<thead><tr>" + x.s.map(s => "<th>" + s[1] + "</th>").join("") + "</tr></thead>";
+        tab.innerHTML = "<thead><tr>" + (x.b ? "<th>Prüfpunkt</th>" : "") + x.s.map(s => "<th>" + s[1] + "</th>").join("") + "</tr></thead>";
         const tb = document.createElement("tbody");
         for(const row of (x.fest ? x.r : tabZeilen(x, w))){
           const tr = document.createElement("tr");
+          if(x.b){ const tl = document.createElement("td"); tl.textContent = x.b[row] || ""; tl.style.fontWeight = "600"; tr.appendChild(tl); }
           for(const [sp] of x.s){
             const td = document.createElement("td"); const i = document.createElement("input"); const z = sp + row;
             i.value = w[z] || ""; i.oninput = () => { if(x.merken) merkSetzen(x.l + " " + z, i.value); set(z, i.value); }; td.appendChild(i); tr.appendChild(td);

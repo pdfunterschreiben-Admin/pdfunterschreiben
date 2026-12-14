@@ -35,7 +35,10 @@ var vorlageBatterie []byte
 //go:embed vorlagen/Werkzeugbestellung.xlsx
 var vorlageWerkzeug []byte
 
-var eigeneVorlagen = map[string][]byte{"batterie": vorlageBatterie, "werkzeug": vorlageWerkzeug}
+//go:embed vorlagen/Uvv-Bericht.xlsx
+var vorlageUvv []byte
+
+var eigeneVorlagen = map[string][]byte{"batterie": vorlageBatterie, "werkzeug": vorlageWerkzeug, "uvv": vorlageUvv}
 
 const vorlagenURL = "https://raw.githubusercontent.com/pdfunterschreiben-Admin/pdfunterschreiben/main/vorlagen/Allgemeine-Vorlagen.xlsm"
 
