@@ -3166,8 +3166,8 @@ const FORMULARE = [
     {titel: "Rahmen, Sicherheitsausrüstung", felder: [{t: "tabelle", l: "Rahmen, Sicherheitsausrüstung", fest: true, b: {"37": "Befestigungspunkte", "38": "Rahmen und Sicherheitsausrüstung", "39": "Anhängerkupplung", "40": "Bodenöffnungen bei Treibgasstaplern", "41": "Haubenverriegelung"}, k: [{"h": 36, "t": "Rahmen, Sicherheitsausrüstung", "rows": [36, 37, 38, 39, 40, 41], "sek": true}, 37, 38, 39, 40, 41], s: [["B", "Sichtprüfung"], ["C", "Test/Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [37, 38, 39, 40, 41]}]},
     {titel: "Versch., Spezialausrüstungen", felder: [{t: "tabelle", l: "Versch., Spezialausrüstungen", fest: true, b: {"43": "Beschilderung", "44": "Bedienungsanleitung", "45": "Anbaugeräte", "46": "Zusatzausrüstungen"}, k: [{"h": 42, "t": "Versch., Spezialausrüstungen", "rows": [42, 43, 44, 45, 46], "sek": true}, 43, 44, 45, 46], s: [["B", "Sichtprüfung"], ["C", "Test/Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [43, 44, 45, 46]}]},
     {titel: "Fahrzeuge mit hebb. Fahrerplatz", felder: [{t: "tabelle", l: "Fahrzeuge mit hebb. Fahrerplatz", fest: true, b: {"48": "Prüfliste des Herstellers"}, k: [{"h": 47, "t": "Fahrzeuge mit hebb. Fahrerplatz", "rows": [47, 48], "sek": true}, 48], s: [["B", "Sichtprüfung"], ["C", "Test/Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [48]}]},
-    {titel: "Weitere Prüfungen", felder: [{t: "tabelle", l: "Weitere Prüfungen", fest: true, s: [["A", "Prüfpunkt"], ["B", "Sichtprüfung"], ["C", "Test/Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [50, 51, 52]}]},
-    {titel: "Abschluss", felder: [{t: "text", z: "A53", l: "Unterschrift Prüfer (Name)", d: TECHNIKER}, {t: "datum", z: "C53", l: "Prüfdatum", d: HEUTE}, {t: "text", z: "C56", l: "Durchschrift (rot) an"}]}]},
+    {titel: "Weitere Prüfungen", felder: [{t: "tabelle", l: "Weitere Prüfungen", fest: true, s: [["B", "Sichtprüfung"], ["C", "Test/Messung"], ["D", "Bemerkung"], ["E", "Mängel behoben"]], r: [49]}]},
+    {titel: "Abschluss", felder: [{t: "text", z: "A50", l: "Unterschrift Prüfer (Name)", d: TECHNIKER}, {t: "datum", z: "C50", l: "Prüfdatum", d: HEUTE}, {t: "text", z: "C53", l: "Durchschrift (rot) an"}]}]},
   {id: "werkzeug", titel: "Bestellformular Werkzeug", datei: "werkzeug", abschnitte: [
     {titel: "Besteller", felder: [{t: "text", z: "B1", l: "Name", d: TECHNIKER}, {t: "text", z: "D1", l: "Kennzeichen", merken: true}, {t: "datum", z: "E1", l: "Datum", d: HEUTE, echt: true}]},
     {titel: "Werkzeug", felder: [{t: "tabelle", l: "Werkzeug", s: [["A", "Menge"], ["B", "Bestellnummer"], ["C", "Bezeichnung"], ["D", "Lieferant"], ["E", "Grund der Bestellung"]], r: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}]}]},
@@ -5112,7 +5112,7 @@ function formAnfrage(f, w, o){
   if(f.id === "uvv"){   // Beschriftung und Wert stehen in derselben Zelle
     const u = f.abschnitte[f.abschnitte.length - 1].felder;
     werte.A2 = "Flurförderzeug: " + (werte.A2 || ""); werte.C2 = "Serien-Nr.: " + (werte.C2 || "");
-    werte[u[0].z] = "Unterschrift Prüfer: " + (werte[u[0].z] || ""); werte[u[1].z] = "Prüfdatum: " + (werte[u[1].z] || ""); werte[u[2].z] = "Durchschrift (rot) an: " + (werte[u[2].z] || "");
+    werte[u[0].z] = "Unterschrift Prüfer " + (werte[u[0].z] || ""); werte[u[1].z] = "Prüfdatum " + (werte[u[1].z] || ""); werte[u[2].z] = "Durchschrift (rot) an " + (werte[u[2].z] || "");
   }
   if(f.id === "werkzeug") werte.D1 = "Kennzeichen: " + (werte.D1 || "");   // Beschriftung und Wert stehen in derselben Zelle
   if(f.id === "batterie" && !werte.M31){   // Gesamtspannung = Summe der Zellspannungen
