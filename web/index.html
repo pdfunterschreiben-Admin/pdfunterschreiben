@@ -122,9 +122,10 @@ main{display:flex;flex-direction:column;gap:18px;min-width:0}
 .listen{width:360px;display:flex;flex-direction:column;gap:8px;margin-top:8px;align-self:flex-start}
 .listen details{padding:10px 14px}.listen summary{cursor:pointer;font:600 15px var(--f-display)}
 #telSuche{width:100%;margin:10px 0 6px;box-sizing:border-box}
-.tel-box{max-height:420px;overflow:auto}.tel-tab{width:100%;border-collapse:collapse;font-size:12.5px}
+.listen:has(#telDetails[open]){width:min(660px,100%)}
+.tel-box{max-height:460px;overflow:auto}.tel-tab{width:100%;border-collapse:collapse;font-size:12.5px}
 .tel-tab th{position:sticky;top:0;background:var(--bg,#fff);text-align:left;padding:3px 4px;border-bottom:1px solid var(--line,#ccc)}
-.tel-tab td{padding:3px 4px;border-bottom:1px solid var(--line,#eee);white-space:nowrap}
+.tel-tab td{padding:3px 6px;border-bottom:1px solid var(--line,#eee)}.tel-tab td:nth-child(4),.tel-tab td:nth-child(5){white-space:nowrap}
 .sup-inhalt{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:13px}
 .sup-inhalt h4{margin:10px 0 2px;font:600 14px var(--f-display)}.sup-inhalt p{margin:0}.sup-inhalt ul{margin:2px 0 8px;padding-left:18px}
 .kalender{width:360px;padding:14px 16px;margin-top:8px;align-self:flex-start}
