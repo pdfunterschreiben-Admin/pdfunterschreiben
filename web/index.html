@@ -119,6 +119,14 @@ main{display:flex;flex-direction:column;gap:18px;min-width:0}
 .chk svg{position:absolute;overflow:visible;pointer-events:none}
 .chk path{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .stamp .del{position:absolute;top:-12px;right:-12px;width:24px;height:24px;border-radius:50%;padding:0;justify-content:center;background:#1d3fb8;color:#fff;border:0;font-size:15px}
+.listen{width:360px;display:flex;flex-direction:column;gap:8px;margin-top:8px;align-self:flex-start}
+.listen details{padding:10px 14px}.listen summary{cursor:pointer;font:600 15px var(--f-display)}
+#telSuche{width:100%;margin:10px 0 6px;box-sizing:border-box}
+.tel-box{max-height:420px;overflow:auto}.tel-tab{width:100%;border-collapse:collapse;font-size:12.5px}
+.tel-tab th{position:sticky;top:0;background:var(--bg,#fff);text-align:left;padding:3px 4px;border-bottom:1px solid var(--line,#ccc)}
+.tel-tab td{padding:3px 4px;border-bottom:1px solid var(--line,#eee);white-space:nowrap}
+.sup-inhalt{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:13px}
+.sup-inhalt h4{margin:10px 0 2px;font:600 14px var(--f-display)}.sup-inhalt p{margin:0}.sup-inhalt ul{margin:2px 0 8px;padding-left:18px}
 .kalender{width:360px;padding:14px 16px;margin-top:8px;align-self:flex-start}
 .kal-kopf{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .kal-kopf strong{font:600 16px var(--f-display)}
@@ -569,6 +577,13 @@ body{padding-bottom:172px}
         <div class="kal-fuss"><span id="kalHeute"></span><button type="button" class="ghost" id="kalHeuteBtn">Heute</button></div>
         <div class="kal-feiertag" id="kalFeiertag"></div>
         <div class="kal-termine"><div class="kal-tkopf"><b id="kalTagTitel">Heute</b><button type="button" class="ghost" id="kalNeu" title="Neuen Termin in Outlook anlegen">＋ Termin</button></div><div id="kalTermine" class="hint">Termine aus Outlook werden geladen …</div></div>
+      </section>
+      <section class="listen" id="listen" aria-label="Telefonlisten">
+        <details class="panel" id="telDetails"><summary>📞 Mobile Telefonliste</summary>
+          <input type="search" id="telSuche" placeholder="Suchen: Name, Nummer, Kennzeichen …" aria-label="Telefonliste durchsuchen">
+          <div class="tel-box"><table class="tel-tab"><thead><tr><th>Name</th><th>Vorname</th><th>Kurzwahl</th><th>Mobilfunknummer</th><th>Kennzeichen</th></tr></thead><tbody id="telTab"></tbody></table></div>
+        </details>
+        <details class="panel" id="supDetails"><summary>🛠 Supporttechniker</summary><div id="supInhalt" class="sup-inhalt"></div></details>
       </section>
     </main>
   </div>
@@ -1450,7 +1465,7 @@ function renderAll(){
     box.innerHTML = '<p class="hint leer-hinweis">Tipp: Berichte (PDF oder Excel) kannst du auch einfach ins Fenster ziehen.</p>';
   }
   state.docs.forEach(d => box.appendChild(buildDoc(d)));
-  const kal = document.getElementById("kalender"); if(kal) kal.hidden = !!state.docs.length;
+  const kal = document.getElementById("kalender"); if(kal) kal.hidden = !!state.docs.length; { const li = document.getElementById("listen"); if(li) li.hidden = !!state.docs.length; }
   updateSaveAll();
 }
 function updateSaveAll(){
@@ -5596,6 +5611,16 @@ for(const id of ["helpBtn", "ideaBtn", "ideasOpen", "claudeOpen", "openSheet", "
 // Noch keine Unterschrift: Menü beim Start einmal öffnen, damit man sie gleich einrichten kann
 setTimeout(() => { if(!state.sig) menuAuf(true); }, 900);
 
+/* ---------- Telefonlisten (Startseite, unter dem Kalender) ---------- */
+(function(){
+  const TEL = [["Acilan", "Serhat", "0390", "0175-7717605", "OS-WS 7072"], ["Baier", "Florian", "0318", "0173-5450018", "ABI-WS 101"], ["Baustian", "Frank", "0314", "0160-90567615", "OS-WS 3021"], ["Behrendt", "Rainer", "0427", "0160-90562748", "OS-WS 3016"], ["Brahm", "Dirk", "0414", "0172-5398315", "OS-WS 600E"], ["Braun", "Alexander", "0606", "0172-5398302", "OS-WS 787E"], ["Buse", "Matthias", "0622", "0151-61636357", "OS-WS 3062"], ["Diesner", "Jan", "0459", "0151-40021706", "OS-WS 3235"], ["Ehrenbrink", "Jörg", "0696", "0173-5450042", "OS-WS 7722"], ["Ersatzteilbestellung", "-> nur Whatsapp!", "", "0151-17524768", ""], ["Freers", "Patrick", "0605", "0173-5398023", "OS-WS 3225"], ["Freese", "Stefan", "0588", "0172-5398322", "OS-WS 3236"], ["Gagin", "Artur", "0244", "0151-10219853", "OS-WS 3053"], ["Grabowski", "Roman", "0396", "0172-5398312", "OS-WS 3027"], ["Hagenhoff", "Burkhard", "0601", "0173-5197227", "OS-WS 125E"], ["Hahnekamp", "Ulrich", "0617", "0160-4802846", "OS-WS 3228"], ["Hartmann", "Steffen", "0464", "0151-40132940", "OS-WS 3096"], ["Herzog", "Christian", "0439", "0173-5398025", "OS-WS 3060"], ["Heuer", "Andre", "0506", "0173-7005748", "OS-WS 132"], ["Heuer", "Manfred", "0150", "0151-61636030", "OS-WS 126"], ["Hoffmann", "Patrick", "0395", "0172 5398314", "OS-WS 3038"], ["Holtkämper", "Florian", "0574", "0171-3633063", "OS-WS 7077"], ["Hünting", "Alexander", "0667", "0151-29950625", "OS-WS 3227"], ["Jäger", "Johannes", "0534", "0173-5197226", "OS-WS-3066"], ["Jürgens", "Paul", "0596", "0160-3333064", "OS-WS 3042"], ["Kampschulte", "Oliver", "0274", "0172-5398309", "OS-WS 3051"], ["Kassen", "Franz-Josef", "0201", "0172-5398308", "OS-WS 3095"], ["Kleine Börger", "Johannes", "0477", "0151-50672779", "OS-WS 3227"], ["Kücking", "Holger", "0122", "0172-5398306", "OS-WS 3230"], ["Landsiedel", "Jan Niklas", "0502", "0151-55800781", "OS-WS 421"], ["Lenz", "Sören", "0638", "0175-4780952", "OS-WS 3052"], ["Liebegott", "Tim", "0169", "0172-5398311", "ABI-WS-103"], ["LKW-groß", "R. Steinbrügge", "0124", "0172-5398304", "OS-WS 3034"], ["LKW-Plane", "S.Böning", "0294", "0160-99474717", "OS-WS 3032"], ["LKW-Plane klein", "", "0114", "0172-5398303", "OS-WS 3026"], ["Meyer zu Drewer", "Anja", "0438", "0172-5398318", "OS-WS 305"], ["Meyer zu Drewer", "Lutz", "0695", "0171-2202282", "OS-MM 713"], ["Möller", "Dominik", "0327", "0173-5450087", "OS-WS 775E"], ["Münch", "Sven", "0521", "0173-5398027", "ABI-WS 105"], ["Münzebrock", "Michael", "0620", "0172-5398323", "OS-WS 3017"], ["Niemann", "Jannik", "0603", "0151-22680259", "OS-WS-3041"], ["Nikitin", "Jochen", "0257", "0175-5503825", "OS-WS 3039"], ["Nordenbrock", "Marco", "0291", "0151-59024813", "OS-WS 3037"], ["Palm", "Lars", "0493", "0173-5449987", ""], ["Pflughaupt", "Marcel", "0214", "0172-5398316", "OS-WS 231"], ["Proft", "Christian", "0476", "0172-5398313", "ABI-WS 22"], ["Reetz", "Marcus", "0531", "0173-5398024", "OS-WS 3040"], ["Rentzsch", "Bodo", "0256", "0175-1927495", "ABI-WS 33E"], ["Schlüter", "Wolfgang", "0146", "0172-5398300", "OS-WS 580"], ["Schröder", "Benjamin", "0431", "0172-5105774", "OS-WS 3054"], ["Seffert", "Jens", "0541", "0173-5450022", "OS-WS 3233"], ["Seliger", "Lars", "0576", "0172 5398317", "OS-WS 3064"], ["Simon", "Christian", "0418", "0151-67951063", "OS-WS 3170"], ["Steffens", "Andre", "0604", "0172-5398305", "OS-WS 3063"], ["Stockey", "Benjamin", "0618", "0173-7005529", "OS-WS 3231"], ["Taubert", "Stefan", "0593", "0173-5398675", "ABI-WS 80"], ["Wächter", "Andreas", "0349", "0151-57003047", "OS-WS 8322"], ["Wesche", "Tilko", "0151", "0172-5398310", "OS-WS 3043"], ["Weßmann", "Andreas", "0173", "0172-5398307", "OS-WS 3025"], ["Wulff", "Marcel", "0666", "0151-8182019", "OS-WS 3226"]];
+  const SUP = [["Elektro", [["Stefan Freese", "+49 (172) 5398322", "S.freese@schlueter-gabelstapler.de", ["BT Schmalgangstapler", "Ladegeräte Blei-Säure", "Rückfragen DGUV V3 Prüfung", "Bulmor Vier-Wege Stapler"]], ["Johannes Jäger", "+49 (173) 5197226", "J.jaeger@schlueter-gabelstapler.de", ["BT Elektro- Niederhubwagen", "BT Elektro- Hochhubwagen", "BT Kommissionierer", "BT Schlepper und Routenzüge", "Toyota Elektro Gabelstapler", "Dulevo Kehr- und Schruppmaschinen", "Reparaturen Li-Ion Ladegeräte"]], ["Benjamin Stockey", "+49 (173) 7005529", "b.stockey@schlueter-gabelstapler.de", ["BT-Schubmaststapler", "Li-Ion Batterien, Li-Ion Ladegeräte", "I-Site"]]]], ["Technischer Support Batterie", [["Jannik Niemann", "+49 (151) 22680259", "J.Niemann@Schlueter-Gabelstapler.de", ["Batterien", "Ladegeräte", "Bleisäure & Li-Ion"]]]], ["Verbrenner", [["Manfred Heuer", "+49 (151) 61636030", "M.Heuer@Schlueter-Gabelstapler.de", ["Toyota Gas- und Diesel- Gabelstapler"]], ["Marcel Pflughaupt", "+49 (172) 5398316", "M.Pflughaupt@Schlueter-Gabelstapler.de", ["Toyota Gas- und Diesel- Gabelstapler"]]]], ["Großgeräte", [["Andreas Wächter", "+49 (151) 57003047", "A.waechter@schlueter-gabelstapler.de", ["Kalmar Diesel Gabelstapler", "Kalmar Elektro Gabelstapler", "SVE Truck Gabelstapler", "Hyundai Gabelstapler", "Mafi/MOL Zugmaschinen", "Dan Truck Gabelstapler"]], ["Alexander Hünting", "+49 (151) 29950625", "A.Huenting@Schlueter-Gabelstapler.de", ["Combilift"]]]]];
+  const esc2 = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const tb = document.getElementById("telTab"), su = document.getElementById("telSuche"); if(!tb || !su) return;
+  const zeigen = () => { const q = su.value.trim().toLowerCase(); tb.innerHTML = TEL.filter(r => !q || r.join(" ").toLowerCase().includes(q)).map(r => "<tr>" + r.map(c => "<td>" + esc2(c) + "</td>").join("") + "</tr>").join(""); };
+  su.oninput = zeigen; zeigen();
+  document.getElementById("supInhalt").innerHTML = SUP.map(([g, l]) => "<h4>" + esc2(g) + "</h4>" + l.map(([n, t, m, k]) => "<p><b>" + esc2(n) + "</b><br>" + esc2(t) + "<br><a href=\"mailto:" + esc2(m) + "\">" + esc2(m) + "</a></p><span class=\"hint\">Zuständig für folgende Gerätegruppen:</span><ul>" + k.map(x => "<li>" + esc2(x) + "</li>").join("") + "</ul>").join("")).join("");
+})();
 /* ---------- Kalender (Startseite) mit Kalenderwochen und Feiertagen in Niedersachsen ---------- */
 const kal = {j: new Date().getFullYear(), m: new Date().getMonth()};
 function kalOstern(j){ const a = j % 19, b = Math.floor(j / 100), c = j % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), t = ((h + l - 7 * m + 114) % 31) + 1; return new Date(j, mo - 1, t); }
