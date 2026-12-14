@@ -3342,6 +3342,7 @@ function formStart(f){
     if(x.z && typeof x.z === "string") w[x.z] = (x.merken && merk[x.l]) || (x.d ? x.d() : "");
     if(x.t === "kreuz") w["#" + x.n] = !!x.d;
     if(x.t === "tabelle") for(const [z, k] of merkZellen(x)) w[z] = merk[k] || "";
+    if(x.t === "tabelle" && x.b) for(const r of x.r) w["B" + r] = "i.O.";   // UVV: Sichtprüfung standardmäßig i.O.
   }
   return w;
 }
@@ -3488,14 +3489,26 @@ function formRender(){
         const tb = document.createElement("tbody");
         for(const row of (x.fest ? x.r : tabZeilen(x, w))){
           const tr = document.createElement("tr");
-          if(x.b){ const tl = document.createElement("td"); tl.textContent = x.b[row] || ""; tl.style.fontWeight = "600"; tr.appendChild(tl); }
+          if(x.b){ const tl = document.createElement("td"); tl.textContent = x.b[row] || ""; tl.style.fontWeight = "600"; tl.style.cursor = "pointer"; tl.title = "Klicken: Zeile streichen / wieder zulassen"; tl.dataset.zeile = row; tr.appendChild(tl); }
           for(const [sp] of x.s){
             const td = document.createElement("td"); const i = document.createElement("input"); const z = sp + row;
-            i.value = w[z] || ""; i.oninput = () => { if(x.merken) merkSetzen(x.l + " " + z, i.value); set(z, i.value); }; td.appendChild(i); tr.appendChild(td);
+            i.value = w[z] || ""; i.dataset.sp = sp; i.dataset.zeile = row;
+            i.oninput = () => { if(x.merken) merkSetzen(x.l + " " + z, i.value); set(z, i.value);
+              if(x.b && sp === "D"){ const bi = tab.querySelector('input[data-sp="B"][data-zeile="' + row + '"]'); const neu = i.value.trim() ? "n.i.O." : "i.O."; set("B" + row, neu); if(bi) bi.value = neu; } };
+            td.appendChild(i); tr.appendChild(td);
           }
           tb.appendChild(tr);
         }
-        tab.appendChild(tb); sek.appendChild(tab);
+        tab.appendChild(tb);
+        if(x.b){
+          const zeigen = () => { for(const r of x.r){ const an = !!w["_s" + r]; for(const e of tab.querySelectorAll('[data-zeile="' + r + '"]')){ if(e.tagName === "INPUT") e.disabled = an; else e.style.textDecoration = an ? "line-through" : ""; } } };
+          const streich = (r, an) => { if(an) w["_s" + r] = true; else delete w["_s" + r]; };
+          tab.querySelectorAll("td[data-zeile]").forEach(td => td.onclick = () => { const r = +td.dataset.zeile; streich(r, !w["_s" + r]); formMerken(); zeigen(); });
+          const kb = document.createElement("button"); kb.type = "button"; kb.textContent = "Ganzen Abschnitt streichen / wieder zulassen"; kb.style.alignSelf = "flex-start";
+          kb.onclick = () => { const an = !x.r.every(r => w["_s" + r]); for(const r of x.r) streich(r, an); formMerken(); zeigen(); };
+          sek.appendChild(kb); zeigen();
+        }
+        sek.appendChild(tab);
         if(x.fest) continue;
         const plus = document.createElement("button"); plus.type = "button"; plus.textContent = "+ Weitere Zeile"; plus.style.alignSelf = "flex-start";
         plus.onclick = () => { w["#mehr"] = (w["#mehr"] || 0) + 1; formMerken(); formRender(); };
@@ -5101,7 +5114,9 @@ function formAnfrage(f, w, o){
   const sigBild = (url, pl) => pl && url && bilder.push({zelle: pl[0], png: url.split(",")[1], hoehe: pl[1], breite: 150, modus: pl[2] || ""});
   if(!o.ohneKunde) sigBild(w._sigKunde, SIG_PLATZ.kunde[f.id]);
   if(meineSigAn()) sigBild(state.sig && state.sig.url, SIG_PLATZ.technik[f.id]);   // eigene Unterschrift (aus „Deine Unterschrift“) – abschaltbar
-  const anfrage = {bilder, ...zusatz(f, w, werte), blatt: f.blatt || "", quelle: f.datei ? "@" + f.datei : f.quelle ? ((formState.register || []).find(g => g.name === f.quelle) || {}).id || "-" : "", werte, kreuze, xlsx: !!o.xlsx, pdf: !!o.pdf, drucken: !!o.drucken};
+  const streichen = [];
+  for(const k of Object.keys(w)) if(/^_s\d+$/.test(k) && w[k]){ const r = k.slice(2); streichen.push("A" + r + ":E" + r); for(const c of "BCDE") delete werte[c + r]; }
+  const anfrage = {bilder, streichen, ...zusatz(f, w, werte), blatt: f.blatt || "", quelle: f.datei ? "@" + f.datei : f.quelle ? ((formState.register || []).find(g => g.name === f.quelle) || {}).id || "-" : "", werte, kreuze, xlsx: !!o.xlsx, pdf: !!o.pdf, drucken: !!o.drucken};
   return anfrage;
 }
 async function formSpeichern(drucken, dispo){

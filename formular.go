@@ -94,6 +94,7 @@ try {
       if ($v -match '^\d{4}-\d{2}-\d{2}$') { $c.Value2 = [double]([datetime]::ParseExact($v, 'yyyy-MM-dd', $null)).ToOADate() }
       else { $c.NumberFormat = '@'; $c.Value2 = $v }   # genau so, wie es eingetippt wurde
     }
+    foreach ($sb in @($cfg.streichen)) { if ($sb) { try { $ws.Range([string]$sb).Font.Strikethrough = $true } catch {} } }   # durchgestrichene Zeilen (z. B. UVV-Bericht)
     foreach ($p in $cfg.kreuze.PSObject.Properties) {
       try { $ws.CheckBoxes([string]$p.Name).Value = $(if ($p.Value) { 1 } else { -4146 }) } catch {}
     }
@@ -165,16 +166,17 @@ func (a *app) handleFormular(w http.ResponseWriter, r *http.Request) {
 	}
 	fehler := func(msg string) { writeJSON(w, map[string]any{"ok": false, "error": msg}) }
 	var req struct {
-		Blatt   string            `json:"blatt"`
-		Werte   map[string]string `json:"werte"`
-		Kreuze  map[string]bool   `json:"kreuze"`
-		XLSX    bool              `json:"xlsx"`
-		PDF     bool              `json:"pdf"`
-		Drucken bool              `json:"drucken"` // direkt auf dem Standarddrucker ausgeben
-		Nach    int               `json:"nach"`    // zusätzliche Tabellenzeilen unter dieser Zeile einfügen
-		Anzahl  int               `json:"anzahl"`
-		Quelle  string            `json:"quelle"` // Vorlage aus dem Drive-Ordner statt der Allgemeinen Vorlagen
-		Bilder  []struct {
+		Blatt     string            `json:"blatt"`
+		Werte     map[string]string `json:"werte"`
+		Kreuze    map[string]bool   `json:"kreuze"`
+		Streichen []string          `json:"streichen"`
+		XLSX      bool              `json:"xlsx"`
+		PDF       bool              `json:"pdf"`
+		Drucken   bool              `json:"drucken"` // direkt auf dem Standarddrucker ausgeben
+		Nach      int               `json:"nach"`    // zusätzliche Tabellenzeilen unter dieser Zeile einfügen
+		Anzahl    int               `json:"anzahl"`
+		Quelle    string            `json:"quelle"` // Vorlage aus dem Drive-Ordner statt der Allgemeinen Vorlagen
+		Bilder    []struct {
 			Zelle  string  `json:"zelle"`
 			PNG    string  `json:"png"`
 			Hoehe  float64 `json:"hoehe"`
@@ -258,7 +260,7 @@ func (a *app) handleFormular(w http.ResponseWriter, r *http.Request) {
 	if req.Quelle == "" {
 		ohneRegister = []string{"Geräteliste", "Typenschild-Text"}
 	}
-	cfg, _ := json.Marshal(map[string]any{"bilder": bilder, "blatt": req.Blatt, "nach": req.Nach, "anzahl": min(req.Anzahl, 200), "einseite": req.Quelle != "", "ersteSeite": req.Blatt == "Rep.auftrag+Kostenvor.", "bereich": strings.HasPrefix(req.Quelle, "@"), "drucken": req.Drucken, "werte": req.Werte, "kreuze": req.Kreuze, "xlsx": req.XLSX, "pdf": req.PDF, "ohneRegister": ohneRegister})
+	cfg, _ := json.Marshal(map[string]any{"bilder": bilder, "blatt": req.Blatt, "nach": req.Nach, "anzahl": min(req.Anzahl, 200), "einseite": req.Quelle != "", "ersteSeite": req.Blatt == "Rep.auftrag+Kostenvor.", "bereich": strings.HasPrefix(req.Quelle, "@"), "drucken": req.Drucken, "werte": req.Werte, "kreuze": req.Kreuze, "streichen": zellbereiche(req.Streichen), "xlsx": req.XLSX, "pdf": req.PDF, "ohneRegister": ohneRegister})
 	cfgPath := filepath.Join(dir, "auftrag.json")
 	_ = os.WriteFile(cfgPath, cfg, 0o600)
 	xlsx, pdf := filepath.Join(dir, "formular.xlsx"), filepath.Join(dir, "formular.pdf")
@@ -701,4 +703,16 @@ func (a *app) handleMontagebericht(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"ok": false, "error": strings.TrimPrefix(t, "FEHLER\n")})
+}
+
+// nur gültige Bereiche wie „A7:E7“ an Excel weitergeben
+func zellbereiche(l []string) []string {
+	re := regexp.MustCompile(`^[A-Z]{1,3}[0-9]{1,4}(:[A-Z]{1,3}[0-9]{1,4})?$`)
+	var o []string
+	for _, s := range l {
+		if re.MatchString(s) {
+			o = append(o, s)
+		}
+	}
+	return o
 }
