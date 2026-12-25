@@ -78,7 +78,7 @@ jobs:
           RK="$(printf '%s' "$REPORT_KEY" | tr -d '[:space:]')"
           echo "Anmeldeserver gesetzt: $([ -n "$RU" ] && echo ja || echo nein), Schlüssel-Länge: ${#RK}"
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
-            -ldflags "-s -w -H=windowsgui -X main.Version=$VERSION -X main.RepoOwner=${{ github.repository_owner }} -X main.RepoName=${{ github.event.repository.name }} -X 'main.ReportURL=$RU' -X 'main.ReportKey=$RK'" \
+            -ldflags "-s -w -H=windowsgui -X main.Version=$VERSION -X main.RepoOwner=service-mappe -X main.RepoName=downloads -X 'main.ReportURL=$RU' -X 'main.ReportKey=$RK'" \
             -o Kundendienstfahrzeug-Setup.exe .
 
       - name: version.json schreiben
@@ -117,3 +117,18 @@ jobs:
           gh release create kundendienstfahrzeug-adminkanal Kundendienstfahrzeug-Setup.exe version.json --target "$GITHUB_SHA" \
             --prerelease --latest=false -R "$GITHUB_REPOSITORY" \
             --title "Kundendienstfahrzeug – Testversion $VERSION (nur Admin)" --notes "$(git log -1 --format=%s "$GITHUB_SHA")"
+
+      - name: Ins Download-Repository veröffentlichen
+        if: steps.ver.outputs.kind != 'none'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          DL=service-mappe/downloads
+          mkdir -p dl && cp Kundendienstfahrzeug-Setup.exe dl/
+          jq --arg u "https://github.com/$DL/releases/download/$TAG/Kundendienstfahrzeug-Setup.exe" '.url=$u' version.json > dl/version.json
+          cat dl/version.json
+          if ! gh release view "$TAG" -R "$DL" >/dev/null 2>&1; then
+            if [ "${{ steps.ver.outputs.kind }}" = test ]; then PRE="--prerelease"; else PRE=""; fi
+            gh release create "$TAG" -R "$DL" $PRE --title "Kundendienstfahrzeug ($TAG)" --notes "Automatisch erzeugt. Nur Programmdateien."
+          fi
+          gh release upload "$TAG" dl/Kundendienstfahrzeug-Setup.exe dl/version.json --clobber -R "$DL"

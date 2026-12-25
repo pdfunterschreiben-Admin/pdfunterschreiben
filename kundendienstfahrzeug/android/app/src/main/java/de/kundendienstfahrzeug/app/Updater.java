@@ -36,7 +36,7 @@ final class Updater {
 
     Updater(Activity a) { this.a = a; }
 
-    private String repo() { return BuildConfig.REPO.isEmpty() ? "pdfunterschreiben-Admin/pdfunterschreiben" : BuildConfig.REPO; }
+    private String repo() { return BuildConfig.REPO.isEmpty() ? "service-mappe/downloads" : BuildConfig.REPO; }
 
     private static byte[] laden(String url, int max) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();

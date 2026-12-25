@@ -44,8 +44,8 @@ import java.util.Locale;
  *    bleibt in der App gespeichert. Gelesen wird nur die Bezeichnung aus der sichtbaren Teileliste.
  */
 public class MainActivity extends Activity {
-    static final String HOST = "pdfunterschreiben-admin.github.io";
-    static final String SEITE = "https://" + HOST + "/pdfunterschreiben/kundendienstfahrzeug/?app=android";
+    static final String HOST = "service-mappe.github.io";
+    static final String SEITE = "https://" + HOST + "/kundendienstfahrzeug/?app=android";
     static final String TDOC = "https://tdoc.toyota-forklifts.eu/";
 
     private WebView seite, toyota;

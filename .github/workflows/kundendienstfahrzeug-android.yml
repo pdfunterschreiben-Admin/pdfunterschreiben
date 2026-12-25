@@ -42,7 +42,7 @@ jobs:
       - name: Bauen
         working-directory: kundendienstfahrzeug/android
         env:
-          APP_REPO: ${{ github.repository }}
+          APP_REPO: service-mappe/downloads
           APP_VERSION_CODE: ${{ github.run_number }}
         run: |
           export APP_VERSION="$(tr -d '[:space:]' < VERSION)"
@@ -63,3 +63,15 @@ jobs:
           git push origin ":refs/tags/kundendienstfahrzeug-android" 2>/dev/null || true
           gh release create kundendienstfahrzeug-android Kundendienstfahrzeug.apk version.json --target "$GITHUB_SHA" --latest=false \
             --title "Kundendienstfahrzeug (Android) $APP_VERSION" --notes "Auf dem Handy öffnen und installieren. Kamera erkennt die Teilenummer, die Bezeichnung kommt aus T-Doc."
+
+      - name: Ins Download-Repository veröffentlichen
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          DL=service-mappe/downloads
+          mkdir -p dl && cp Kundendienstfahrzeug.apk dl/
+          jq --arg u "https://github.com/$DL/releases/download/kundendienstfahrzeug-android/Kundendienstfahrzeug.apk" '.url=$u' version.json > dl/version.json
+          cat dl/version.json
+          gh release delete kundendienstfahrzeug-android -R "$DL" --yes --cleanup-tag 2>/dev/null || true
+          gh release create kundendienstfahrzeug-android dl/Kundendienstfahrzeug.apk dl/version.json --latest=false -R "$DL" \
+            --title "Kundendienstfahrzeug (Android) $APP_VERSION" --notes "Auf dem Handy öffnen und installieren."

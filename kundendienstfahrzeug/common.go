@@ -34,8 +34,8 @@ const (
 	StableTag = "kundendienstfahrzeug-stabil"
 	TestTag   = "kundendienstfahrzeug-adminkanal"
 
-	// Handy-Seite (GitHub Pages aus dem Ordner docs/ des Repositorys)
-	HandyURL = "https://pdfunterschreiben-admin.github.io/pdfunterschreiben/kundendienstfahrzeug/"
+	// Handy-Seite (GitHub Pages im öffentlichen Repository service-mappe/service-mappe.github.io)
+	HandyURL = "https://service-mappe.github.io/kundendienstfahrzeug/"
 )
 
 // Port wird beim Start je Windows-Benutzer festgelegt (siehe instance.go).
