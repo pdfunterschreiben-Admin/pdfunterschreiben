@@ -1,0 +1,22 @@
+# Die Excel-Vorlage der Service-Mappe liegt im öffentlichen Download-Repository (Release „vorlagen“),
+# damit der Quellcode nicht öffentlich sein muss.
+name: Vorlagen veröffentlichen
+on:
+  push:
+    branches: [main]
+    paths: ["vorlagen/Allgemeine-Vorlagen.xlsm"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vorlagen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vorlage hochladen
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          DL=service-mappe/downloads
+          gh release view vorlagen -R "$DL" >/dev/null 2>&1 || gh release create vorlagen -R "$DL" --title "Excel-Vorlage" --notes "Allgemeine Vorlage der Service-Mappe"
+          gh release upload vorlagen vorlagen/Allgemeine-Vorlagen.xlsm --clobber -R "$DL"

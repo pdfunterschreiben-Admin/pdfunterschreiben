@@ -349,9 +349,10 @@ func fetchChannel(test bool) (*release, error) {
 	if RepoOwner == "" {
 		return nil, errors.New("keine Update-Quelle eingestellt")
 	}
-	u := fmt.Sprintf("https://github.com/%s/releases/latest/download/version.json", repoSlug())
+	// Neues Download-Repository: feste Release-Namen je Programm (servicemappe-stabil / servicemappe-test)
+	u := fmt.Sprintf("https://github.com/%s/releases/download/servicemappe-stabil/version.json", repoSlug())
 	if test {
-		u = fmt.Sprintf("https://github.com/%s/releases/download/adminkanal/version.json", repoSlug())
+		u = fmt.Sprintf("https://github.com/%s/releases/download/servicemappe-test/version.json", repoSlug())
 	}
 	c := &http.Client{Timeout: 8 * time.Second}
 	resp, err := c.Get(u)

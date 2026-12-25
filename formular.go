@@ -40,7 +40,8 @@ var vorlageUvv []byte
 
 var eigeneVorlagen = map[string][]byte{"batterie": vorlageBatterie, "werkzeug": vorlageWerkzeug, "uvv": vorlageUvv}
 
-const vorlagenURL = "https://raw.githubusercontent.com/pdfunterschreiben-Admin/pdfunterschreiben/main/vorlagen/Allgemeine-Vorlagen.xlsm"
+const vorlagenURL = "https://github.com/service-mappe/downloads/releases/download/vorlagen/Allgemeine-Vorlagen.xlsm"
+const vorlagenURLAlt = "https://raw.githubusercontent.com/pdfunterschreiben-Admin/pdfunterschreiben/main/vorlagen/Allgemeine-Vorlagen.xlsm"
 
 // neueste Vorlage: einmal am Tag von GitHub holen, sonst die zuletzt geholte bzw. die eingebaute
 func vorlagenDatei() []byte {
@@ -51,11 +52,14 @@ func vorlagenDatei() []byte {
 		}
 	}
 	c := &http.Client{Timeout: 20 * time.Second}
-	if resp, err := c.Get(vorlagenURL); err == nil {
-		defer resp.Body.Close()
-		if b, err := io.ReadAll(io.LimitReader(resp.Body, 30<<20)); err == nil && resp.StatusCode == 200 && len(b) > 10000 && bytes.HasPrefix(b, []byte("PK")) {
-			_ = os.WriteFile(p, b, 0o644)
-			return b
+	for _, u := range []string{vorlagenURL, vorlagenURLAlt} {
+		if resp, err := c.Get(u); err == nil {
+			b, rerr := io.ReadAll(io.LimitReader(resp.Body, 30<<20))
+			resp.Body.Close()
+			if rerr == nil && resp.StatusCode == 200 && len(b) > 10000 && bytes.HasPrefix(b, []byte("PK")) {
+				_ = os.WriteFile(p, b, 0o644)
+				return b
+			}
 		}
 	}
 	if b, err := os.ReadFile(p); err == nil && len(b) > 10000 {

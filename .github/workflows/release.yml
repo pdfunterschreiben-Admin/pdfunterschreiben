@@ -89,9 +89,9 @@ jobs:
           RK="$(printf '%s' "$REPORT_KEY" | tr -d '[:space:]')"
           # Programm und Updates liegen beim Konto pdfunterschreiben-Admin. Wird noch im alten
           # Repository gebaut, zeigt das Programm danach auf das neue Konto und den neuen Server.
-          APP_OWNER=pdfunterschreiben-Admin
-          APP_REPO=pdfunterschreiben
-          if [ "$OWNER/$REPO" != "$APP_OWNER/$APP_REPO" ]; then
+          APP_OWNER=service-mappe
+          APP_REPO=downloads
+          if [ "$OWNER/$REPO" != "pdfunterschreiben-Admin/pdfunterschreiben" ]; then
             RU="https://script.google.com/macros/s/AKfycbwj7l1K2RcGtPUu4wdRFjI7NLayzAtqjx0_XorzQmMNEqh-JyuEaOrUlOEN1BT9HVSC/exec"
           fi
           echo "Anmeldeserver gesetzt: $([ -n "$RU" ] && echo ja || echo nein), Schlüssel-Länge: ${#RK}, Ziel: $APP_OWNER/$APP_REPO"
@@ -136,3 +136,22 @@ jobs:
           gh release create adminkanal PDF-Unterschreiben-Setup.exe version.json --target "$GITHUB_SHA" \
             --prerelease --latest=false \
             --title "Testversion $VERSION (nur Admin)" --notes "$(git log -1 --format=%s "$GITHUB_SHA")"
+
+      # Zusätzlich ins öffentliche Download-Repository (dort suchen die Programme ab der neuen Version nach Updates).
+      # Das alte Repository wird weiter beliefert, damit ältere Versionen noch auf die neue Version umsteigen.
+      - name: Ins Download-Repository veröffentlichen
+        if: steps.ver.outputs.kind != 'none'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          DL=service-mappe/downloads
+          if [ "${{ steps.ver.outputs.kind }}" = "stable" ]; then DT=servicemappe-stabil; else DT=servicemappe-test; fi
+          mkdir -p dl && cp PDF-Unterschreiben-Setup.exe dl/ && cp PDF-Unterschreiben-Setup.exe dl/Service-Mappe-Setup.exe
+          jq --arg u "https://github.com/$DL/releases/download/$DT/PDF-Unterschreiben-Setup.exe" '.url=$u' version.json > dl/version.json
+          cat dl/version.json
+          if ! gh release view "$DT" -R "$DL" >/dev/null 2>&1; then
+            if [ "$DT" = servicemappe-test ]; then PRE="--prerelease"; else PRE=""; fi
+            gh release create "$DT" -R "$DL" $PRE --title "Service-Mappe ($DT)" --notes "Automatisch erzeugt. Nur Programmdateien." 
+          fi
+          gh release upload "$DT" dl/PDF-Unterschreiben-Setup.exe dl/Service-Mappe-Setup.exe dl/version.json --clobber -R "$DL"
+          gh release edit "$DT" -R "$DL" --title "Service-Mappe $VERSION" 
