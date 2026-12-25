@@ -155,3 +155,6 @@ jobs:
           fi
           gh release upload "$DT" dl/PDF-Unterschreiben-Setup.exe dl/Service-Mappe-Setup.exe dl/version.json --clobber -R "$DL"
           gh release edit "$DT" -R "$DL" --title "Service-Mappe $VERSION" 
+          # Excel-Vorlage mit ins Download-Repository (das Programm holt sie von dort)
+          gh release view vorlagen -R "$DL" >/dev/null 2>&1 || gh release create vorlagen -R "$DL" --title "Excel-Vorlage" --notes "Allgemeine Vorlage der Service-Mappe"
+          gh release upload vorlagen vorlagen/Allgemeine-Vorlagen.xlsm --clobber -R "$DL"
