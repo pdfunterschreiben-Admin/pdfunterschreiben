@@ -42,7 +42,7 @@ jobs:
       - name: Bauen
         working-directory: ladegeraete-android
         env:
-          APP_REPO: ${{ github.repository }}
+          APP_REPO: service-mappe/downloads   # dort sucht die App ab dieser Version nach Updates
           APP_VERSION_CODE: ${{ github.run_number }}
         run: |
           export APP_VERSION="$(tr -d '[:space:]' < VERSION)"
@@ -63,3 +63,17 @@ jobs:
           git push origin ":refs/tags/ladegeraete-android" 2>/dev/null || true
           gh release create ladegeraete-android Ladegeraete-Pruefung.apk version.json --target "$GITHUB_SHA" --latest=false \
             --title "Ladegeraete-Pruefung (Android) $APP_VERSION" --notes "Auf dem Handy öffnen und installieren. Danach in der Service-Mappe „Handy koppeln“ und den QR-Code scannen."
+
+      # Zusätzlich ins öffentliche Download-Repository. Das alte Repository wird weiter beliefert,
+      # damit ältere App-Versionen noch auf diese Version umsteigen.
+      - name: Ins Download-Repository veröffentlichen
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          DL=service-mappe/downloads
+          mkdir -p dl && cp Ladegeraete-Pruefung.apk dl/
+          jq --arg u "https://github.com/$DL/releases/download/ladegeraete-android/Ladegeraete-Pruefung.apk" '.url=$u' version.json > dl/version.json
+          cat dl/version.json
+          gh release delete ladegeraete-android -R "$DL" --yes --cleanup-tag 2>/dev/null || true
+          gh release create ladegeraete-android dl/Ladegeraete-Pruefung.apk dl/version.json -R "$DL" --latest=false \
+            --title "Ladegeraete-Pruefung (Android) $APP_VERSION" --notes "Auf dem Handy öffnen und installieren."
